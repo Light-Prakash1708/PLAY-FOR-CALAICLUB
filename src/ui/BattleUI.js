@@ -22,10 +22,13 @@ export class BattleUI {
           <label class="bs-name"><span>PILOT</span><input class="js-name" maxlength="12" placeholder="Your call sign" autocomplete="off" spellcheck="false"></label>
           <div class="bs-plane js-plane"></div>
         </div>
+        <div class="bs-event js-bsev" style="display:none"></div>
+        <div class="bs-label">MODE</div>
+        <div class="bs-seg bs-size js-mode"><button data-act="bmode" data-id="team">TEAM BATTLE<small>Squad vs squad, 2½ min</small></button><button data-act="bmode" data-id="survival">SURVIVAL<small>Solo vs growing waves</small></button></div>
         <div class="bs-label">BATTLEGROUND</div>
         <div class="bs-lockmsg">Your friend is hosting: they pick the battleground, squad size and skill.</div>
         <div class="bs-maps">${Object.values(MAPS).map((m) => `<button class="bs-map m-${m.id}" data-act="bmap" data-id="${m.id}"><b>${m.name}</b><span>${m.sub}</span></button>`).join('')}</div>
-        <div class="bs-label">SQUAD SIZE</div>
+        <div class="bs-label js-sizel">SQUAD SIZE</div>
         <div class="bs-seg bs-size js-size">${Object.entries(SIZES).map(([id, z]) => `<button data-act="bsize" data-id="${id}">${z.name}<small>${z.sub}</small></button>`).join('')}</div>
         <div class="bs-label">ENEMY SKILL</div>
         <div class="bs-seg js-diff">${Object.entries(DIFFICULTY).map(([id, d]) => `<button data-act="bdiff" data-id="${id}">${d.name}</button>`).join('')}</div>
@@ -48,6 +51,8 @@ export class BattleUI {
     ui.on('menu-back', () => { this.challenge = null; game.enterMenu(); });
     ui.on('bmap', (el) => { this.cfg.map = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bdiff', (el) => { this.cfg.difficulty = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
+    ui.on('evleave', () => { game.events.leave(); this.refreshSetup(); ui.menu.refresh(); ui.toast('Left the event'); });
+    ui.on('bmode', (el) => { if (this.online.net.connected) { ui.toast('Survival is a solo mode. Leave the room to play it.'); return; } this.cfg.mode = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bsize', (el) => { this.cfg.size = +el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bview', (el) => { this.cfg.view = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bfight', () => {
@@ -165,8 +170,8 @@ export class BattleUI {
     this.online = new OnlineUI(game, ui, this);
   }
 
-  _cfg() { return { mode: 'team', map: this.cfg.map, difficulty: this.cfg.difficulty, size: this.cfg.size, view: this.cfg.view, challenge: this.challenge }; }
-  _saveCfg() { const d = this.game.save.data; d.battle.cfg = { map: this.cfg.map, difficulty: this.cfg.difficulty, size: this.cfg.size, view: this.cfg.view }; this.game.save.save(); }
+  _cfg() { return { mode: this.online && this.online.net.connected ? 'team' : (this.cfg.mode || 'team'), map: this.cfg.map, difficulty: this.cfg.difficulty, size: this.cfg.size, view: this.cfg.view, challenge: this.challenge }; }
+  _saveCfg() { const d = this.game.save.data; d.battle.cfg = { mode: this.cfg.mode || 'team', map: this.cfg.map, difficulty: this.cfg.difficulty, size: this.cfg.size, view: this.cfg.view }; this.game.save.save(); }
   pilotName() { return this.game.save.data.battle.name || 'A PILOT'; }
 
   // ---- setup ----------------------------------------------------------------------
@@ -183,6 +188,7 @@ export class BattleUI {
     this.ui.show('bsetup');
   }
   refreshSetup() {
+    { const ev = this.game.events.current; if (ev) { if (ev.m) this.cfg.map = ev.m; if (ev.z) this.cfg.size = ev.z; if (ev.d) this.cfg.difficulty = ev.d; } }
     if (this.online) { this.online.pushLobby(); this.online.refreshBar(); }
     const s = this.setup, g = this.game, touch = this._touch();
     // a guest in a friend's room sees (and fights on) the host's choices
@@ -192,10 +198,23 @@ export class BattleUI {
     for (const b of s.querySelectorAll('.bs-map')) b.classList.toggle('on', b.dataset.id === cfg.map);
     for (const b of s.querySelectorAll('.js-diff button')) b.classList.toggle('on', b.dataset.id === cfg.difficulty);
     for (const b of s.querySelectorAll('.js-size button')) b.classList.toggle('on', +b.dataset.id === +cfg.size);
+    const ev = this.game.events.current, mode = ev ? ev.mode : (cfg.mode || 'team');
+    for (const b of s.querySelectorAll('.js-mode button')) b.classList.toggle('on', b.dataset.id === mode);
+    const solo = mode === 'survival';
+    s.querySelector('.js-gosub').textContent = `${solo ? 'SURVIVAL' : `${cfg.size}v${cfg.size}`} · ${MAPS[cfg.map].name} · ${DIFFICULTY[cfg.difficulty].name}`;
+    s.querySelector('.js-size').style.display = s.querySelector('.js-sizel').style.display = solo ? 'none' : '';
+    const evb = s.querySelector('.js-bsev');
+    if (ev) {
+      evb.style.display = '';
+      evb.style.setProperty('--ev', ev.c);
+      evb.innerHTML = `${ev.l ? `<img src="${ev.l}" alt="" referrerpolicy="no-referrer">` : ''}<span><b>${esc(ev.n)}</b>${ev.s ? ` · presented by ${esc(ev.s)}` : ''}<small>${esc(ev.r || 'Event rules apply')}</small></span><button class="link" data-act="evleave">leave event</button>`;
+    } else evb.style.display = 'none';
     for (const b of s.querySelectorAll('.js-view button')) b.classList.toggle('on', b.dataset.id === cfg.view);
-    s.querySelector('.js-kt').textContent = SIZES[cfg.size].killTarget;
-    s.querySelector('.js-sq').textContent = `${cfg.size}v${cfg.size}`;
-    s.querySelector('.js-sqs').textContent = `you + ${cfg.size - 1} wingm${cfg.size === 2 ? 'an' : 'en'}`;
+    s.querySelector('.js-kt').textContent = solo ? '∞' : SIZES[cfg.size].killTarget;
+    s.querySelector('.js-kt').nextElementSibling.textContent = solo ? 'waves' : 'kills to win';
+    s.querySelector('.js-kt').parentElement.previousElementSibling.firstChild.textContent = solo ? '10:00' : formatTime(BATTLE.ROUND_TIME);
+    s.querySelector('.js-sq').textContent = solo ? 'SOLO' : `${cfg.size}v${cfg.size}`;
+    s.querySelector('.js-sqs').textContent = solo ? 'one life' : `you + ${cfg.size - 1} wingm${cfg.size === 2 ? 'an' : 'en'}`;
     s.querySelector('.js-name').value = g.save.data.battle.name || '';
     const keys = g.save.data.settings.keys, fm = FIRE_MODES[g.save.data.settings.fireMode];
     s.querySelector('.js-help').innerHTML = touch
@@ -203,7 +222,7 @@ export class BattleUI {
       : `<b>${primaryName(keys, 'up')}${primaryName(keys, 'left')}${primaryName(keys, 'down')}${primaryName(keys, 'right')}</b> steer · <b>${primaryName(keys, 'fire')}</b> fire (${fm.name.toLowerCase()}) · <b>${primaryName(keys, 'missile')}</b> missile · <b>${primaryName(keys, 'shield')}</b> shield · <b>${primaryName(keys, 'boost')}</b> boost · <b>${primaryName(keys, 'flare')}</b> flares`;
     const a = AIRCRAFT_BY_ID[g.save.data.selected];
     s.querySelector('.js-plane').innerHTML = `Flying <b>${a.name}</b> <button class="link" data-act="bhangar">change</button>`;
-    s.querySelector('.js-gosub').textContent = `${cfg.size}v${cfg.size} · ${MAPS[cfg.map].name} · ${DIFFICULTY[cfg.difficulty].name}`;
+
     const ch = s.querySelector('.js-chal'), c = this.challenge;
     ch.style.display = c ? '' : 'none';
     if (c) {

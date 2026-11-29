@@ -1,2 +1,6 @@
 node_modules/
 .DS_Store
+desktop/node_modules/
+desktop/game/
+desktop/dist/
+supabase/.temp/

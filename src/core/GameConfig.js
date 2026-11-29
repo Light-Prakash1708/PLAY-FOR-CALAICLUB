@@ -35,12 +35,24 @@ export const CONFIG = {
     low:    { dpr: 1,   particles: 0.4, clouds: 0.55, trails: 0.5 },
     medium: { dpr: 1.5, particles: 0.7, clouds: 0.8,  trails: 0.75 },
     high:   { dpr: 2,   particles: 1,   clouds: 1,    trails: 1 },
+    ultra:  { dpr: 2.5, particles: 1.35, clouds: 1.2, trails: 1.2 },
   },
 };
 
 // Developer build: everything unlocked, separate save slot. Set by tools/build.mjs
 // (dist/sky-strike-dev.html) or by adding ?dev=1 to the URL when running from source.
-export const DEV = typeof window !== 'undefined' && (window.SKY_DEV === true || /[?&]dev=1\b/.test(window.location.search));
+// Dev unlocks only in the separate dev build (or on localhost), never via a URL flag on the live site.
+export const DEV = typeof window !== 'undefined' && (window.SKY_DEV === true || (/[?&]dev=1\b/.test(window.location.search) && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)));
+/** Picks a sensible graphics level for this device on first launch (the player can override it). */
+export function detectQuality() {
+  if (typeof navigator === 'undefined') return 'high';
+  const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
+  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
+  if (mem <= 2 || cores <= 2) return 'low';
+  if (mobile && (mem <= 4 || cores <= 4)) return 'medium';
+  if (!mobile && mem >= 8 && cores >= 8) return 'ultra';
+  return 'high';
+}
 
 export const COLORS = {
   red: '#E23B3F', orange: '#F59E1B', ink: '#4A2E22', white: '#FFFFFF',

@@ -290,7 +290,7 @@ export class Fighter {
   }
   _render(ctx, q, time, isFocus) {
     const tail = this.size * 0.8, tx = this.x - Math.cos(this.a) * tail, ty = this.y - Math.sin(this.a) * tail;
-    this.trail.drawRibbon(ctx, tx, ty, (this.human ? 6 : 4) * q + 3, this.boosting ? '255,226,190' : '255,255,255', this.human ? 0.34 : 0.24, q > 0.6 ? 8 : 4);
+    this.trail.drawRibbon(ctx, tx, ty, (this.human ? 6 : 4) * q + 3, this.boosting ? '255,226,190' : (this.trailRGB || '255,255,255'), this.human ? 0.34 : 0.24, q > 0.6 ? 8 : 4);
     // team marker: a full ring for the player, a small chevron arc for everyone else (less clutter)
     const pilot = this.human || this.remote;
     ctx.strokeStyle = `rgba(${this.color.rgb},${pilot ? 0.85 : 0.6})`;

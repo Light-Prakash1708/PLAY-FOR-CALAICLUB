@@ -56,6 +56,9 @@ export class BattleWorld {
     this.cfg = cfg;
     const size = SIZES[cfg.size] ? +cfg.size : 3;
     this.mode = { ...MODES.team, size, killTarget: SIZES[size].killTarget };
+    // Survival: you alone against waves that grow every ~22 s, until you go down (or last 10 minutes)
+    if (cfg.mode === 'survival' && !cfg.net) this.mode = { ...MODES.team, id: 'survival', name: 'SURVIVAL', size: 1, foes: 7, killTarget: 1e9, survival: true };
+    this._survDead = false;
     this.map = MAPS[cfg.map] || MAPS.desert;
     this.diff = DIFFICULTY[cfg.difficulty] || DIFFICULTY.normal;
     this.vfx.reset(); this.bullets.reset(); this.missiles.reset(); this.flares.reset();
@@ -70,7 +73,7 @@ export class BattleWorld {
     this.zone.reset();
     this.crates.length = 0; this.glows.length = 0; this.marks.length = 0; this.dmgDirs.length = 0; this.feed.length = 0;
     this.score = [0, 0];
-    this.time = 0; this.roundT = BATTLE.ROUND_TIME; this.sudden = false; this.suddenT = 0;
+    this.time = 0; this.roundT = this.mode.survival ? BATTLE.SURVIVAL_TIME : BATTLE.ROUND_TIME; this.sudden = false; this.suddenT = 0;
     this.phase = 'intro'; this.introT = BattleWorld.INTRO; this.tlk = 0; this.tlkTgt = null; this.tlkSaid = false; this.lockZ = 0; this.lastCount = 4;
     this.over = false; this.endT = 0; this.result = null; this.winner = -1;
     this.slowT = 0; this.timeScale = 1; this.hitStop = 0;
@@ -131,7 +134,7 @@ export class BattleWorld {
       const d = hostile ? this.diff : { skill: 0.6, turn: 0.9, hp: 1, react: 0.35, fire: 0.85 };
       // versus: the friend's side flies the friendly jet models too
       const style = versus ? 0 : team;
-      for (let i = used[team]; i < this.mode.size; i++) {
+      for (let i = used[team]; i < (team === 1 && this.mode.foes ? this.mode.foes : this.mode.size); i++) {
         let f;
         if (style === 0) {
           const id = BLUE_BOT_ART[i % BLUE_BOT_ART.length], a = AIRCRAFT_BY_ID[id];
@@ -146,8 +149,14 @@ export class BattleWorld {
         this.fighters.push(f);
       }
     }
+    for (const h of this.humans) h.trailRGB = this.game.inventory.trailRGB();
     const slot = [0, 0];
     for (const f of this.fighters) { const p = this._spawnPoint(f.team, slot[f.team]++); f.spawn(p.x, p.y, p.a); f.invuln = 1.2; }
+    if (this.mode.survival) {
+      // two foes from the start; the rest join one by one as reinforcements
+      let k = 0;
+      for (const f of this.fighters) if (f.team === 1) { if (k >= 2) { f.alive = false; f.respawnT = 20 + (k - 2) * 22; } k++; }
+    }
   }
 
   _spawnPoint(team, i) {
@@ -265,6 +274,7 @@ export class BattleWorld {
     if (this.sync && this.sync.host) this.sync.sendKill(f, src && src !== f && src.team !== f.team ? src : (f.lastHitBy && f.lastHitT < BATTLE.ASSIST_WINDOW && f.lastHitBy.team !== f.team ? f.lastHitBy : null), kind);
     f.alive = false; f.deaths++; f.streak = 0;
     f.respawnT = f.human || f.remote ? BATTLE.RESPAWN_HUMAN : BATTLE.RESPAWN_BOT;
+    if (this.mode.survival && f.human) { f.respawnT = 1e9; this._survDead = true; }
     const v = this.vfx;
     v.explosionLarge(f.x, f.y, f.debris);
     v.explosionSmall(f.x + rand(-12, 12), f.y + rand(-12, 12));
@@ -380,7 +390,8 @@ export class BattleWorld {
         if (this.tauntT > 0 && (this.tauntT -= dt) <= 0) this.say('b.taunt', 'low');
         if (this.roundT <= 0) {
           this.roundT = 0;
-          if (this.score[0] === this.score[1]) this._suddenDeath();
+          if (this.mode.survival) this._end(0);
+          else if (this.score[0] === this.score[1]) this._suddenDeath();
           else this._end(this.score[0] > this.score[1] ? 0 : 1);
         }
       }
@@ -388,7 +399,8 @@ export class BattleWorld {
       for (const ev of this.zone.events) { this._zoneEvent(ev); if (this.sync) this.sync.sendZone(ev); }
       this.zone.events.length = 0;
       const t = this.mode.killTarget;
-      if (this.score[0] >= t) this._end(0); else if (this.score[1] >= t) this._end(1);
+      if (this._survDead) this._end(1);
+      else if (this.score[0] >= t) this._end(0); else if (this.score[1] >= t) this._end(1);
     }
 
     // pilots
@@ -527,13 +539,14 @@ export class BattleWorld {
     this.input.setEnabled(false);
     this.game.battleHud.showControls(false);
     const focus = this.humans[0].team, versus = false;
-    const title = winner < 0 ? 'DRAW' : versus ? `${TEAMS[winner].name} TEAM WINS` : winner === focus ? 'VICTORY' : 'DEFEAT';
+    const sv = this.mode.survival, svT = Math.floor(BATTLE.SURVIVAL_TIME - this.roundT);
+    const title = sv ? `SURVIVED ${Math.floor(svT / 60)}:${String(svT % 60).padStart(2, '0')}` : winner < 0 ? 'DRAW' : versus ? `${TEAMS[winner].name} TEAM WINS` : winner === focus ? 'VICTORY' : 'DEFEAT';
     this.game.battleHud.banner(title, `${TEAMS[0].name} ${this.score[0]}  -  ${this.score[1]} ${TEAMS[1].name}`, 3.2, winner >= 0 && winner !== focus && !versus);
     this.realAudio.sfx(winner === focus || versus ? 'win' : 'enemyScore');
     this.game.radio.clear(); this.say(winner === focus ? 'b.win' : 'b.lose', 'high');
     this.bullets.pool.clear();
     for (const m of this.missiles.pool.active) this.missiles.fizzle(m, this);
-    this.result = { winner, score: [...this.score], title, mode: 'team', online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
+    this.result = { winner, score: [...this.score], title, mode: sv ? 'survival' : 'team', event: this.cfg.event || null, online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: sv ? svT : BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
       board: this.fighters.map((f) => ({ name: f.name, tag: f.tag, team: f.team, human: f.human, pi: f.pi, kills: f.kills, deaths: f.deaths, assists: f.assists, dmg: Math.round(f.dmgDealt), best: f.best })) };
   }
 

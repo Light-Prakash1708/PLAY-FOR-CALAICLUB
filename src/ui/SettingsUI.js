@@ -9,7 +9,7 @@ export class SettingsUI {
       <div class="set"><label>Sound effects</label><input type="range" min="0" max="100" data-set="sfx"></div>
       <div class="set"><label>Controls &amp; keys</label><button class="btn white small" data-act="controls">CUSTOMISE</button></div>
       <div class="set"><label>Control sensitivity</label><input type="range" min="60" max="140" data-set="sensitivity"></div>
-      <div class="set"><label>Graphics quality</label><span class="seg js-q"><button data-act="quality" data-q="low">LOW</button><button data-act="quality" data-q="medium">MED</button><button data-act="quality" data-q="high">HIGH</button></span></div>
+      <div class="set"><label>Graphics quality</label><span class="seg js-q"><button data-act="quality" data-q="low">LOW</button><button data-act="quality" data-q="medium">MED</button><button data-act="quality" data-q="high">HIGH</button><button data-act="quality" data-q="ultra">ULTRA</button></span></div>
       <div class="set"><label>Radio voices</label><button class="toggle" data-act="toggle" data-set="voices" aria-label="Radio voices"></button></div>
       <div class="set"><label>Radar map</label><button class="toggle" data-act="toggle" data-set="radar" aria-label="Radar map"></button></div>
       <div class="set js-vibrow"><label>Vibration</label><button class="toggle" data-act="toggle" data-set="vibration" aria-label="Vibration"></button></div>

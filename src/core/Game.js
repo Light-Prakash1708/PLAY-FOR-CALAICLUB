@@ -35,6 +35,13 @@ import { Radio } from '../story/Radio.js';
 import { IntroScene, INTRO_LEN } from '../story/IntroScene.js';
 import { RED_BOT_ART } from '../battle/battleData.js';
 import { BattleUI } from '../ui/BattleUI.js';
+import { Inventory } from '../systems/Inventory.js';
+import { Progress } from '../systems/Progress.js';
+import { Analytics } from '../systems/Analytics.js';
+import { Events } from '../systems/Events.js';
+import { Backend } from '../net/Backend.js';
+import { pollGamepad } from '../systems/Gamepad.js';
+import { PilotUI } from '../ui/PilotUI.js';
 
 export class Game {
   constructor(canvas, uiRoot) {
@@ -47,6 +54,11 @@ export class Game {
     this.save = new SaveManager();
     this.upgrades = new UpgradeManager(this.save);
     this.rewards = new RewardManager(this.save, this.upgrades);
+    this.analytics = new Analytics(this);
+    this.inventory = new Inventory(this);
+    this.progress = new Progress(this);
+    this.events = new Events();
+    this.backend = new Backend(this);
     this.audio = new AudioManager();
     this.input = new InputManager();
     this.background = new Background();
@@ -67,6 +79,7 @@ export class Game {
     ui.result = new ResultUI(ui);
     this.battleHud = ui.battle = new BattleUI(ui);
     ui.controls = new ControlsUI(ui);
+    ui.pilot = new PilotUI(ui);
     this.radio = new Radio(this, uiRoot);
     this.intro = new IntroScene(this);
     this.introOn = false;
@@ -74,6 +87,9 @@ export class Game {
     this.invite = readInvite();             // opened from a friend's invite / challenge link?
 
     this.loop = new GameLoop((dt) => this.update(dt), () => this.render());
+    this.analytics.track('game_open', { returning: this.save.data.stats.missions > 0 || this.save.data.battle.played > 0 });
+    if (this.events.current) this.analytics.track('tournament_joined', { event: this.events.current.id });
+    this.backend.init();
     this._bindWindow();
     this.applySettings();
     this.resize();
@@ -163,6 +179,7 @@ export class Game {
     this.state.set(State.PLAYING);
     this.ui.show('hud');
     this.hud.reset(level, this.world);
+    this.analytics.track('mission_start', { mission: id });
     this.hud.banner(`MISSION ${level.id}`, level.name, 2.2);
     this.radio.clear();
     this.radio.say(`m${level.id}.start`, 'high');
@@ -202,6 +219,8 @@ export class Game {
     this.audio.playMusic('menu');
   }
   startBattle(cfg) {
+    if (!cfg.net) cfg = this.events.apply(cfg);
+    this.analytics.track('battle_start', { mode: cfg.mode, size: cfg.size, online: !!cfg.net });
     this.radio.clear();
     this.onlinePause = false; this.ui.hide('bpause');
     const s = this.save.data.settings;
@@ -238,16 +257,23 @@ export class Game {
     const d = this.save.data, me = r.board.find((b) => b.human && b.pi === 0);
     if (!me) return null;
     const won = r.winner >= 0 && r.winner === me.team, draw = r.winner < 0;
-    const coins = me.kills * 20 + me.assists * 8 + (won ? 120 : draw ? 50 : 30);
+    const survival = r.mode === 'survival';
+    const coins = survival ? me.kills * 25 + Math.floor(r.time / 10) * 10 : me.kills * 20 + me.assists * 8 + (won ? 120 : draw ? 50 : 30);
+    if (survival) d.battle.survivalBest = Math.max(d.battle.survivalBest, Math.floor(r.time));
     d.coins = Math.min(9999999, d.coins + coins);
     d.stats.kills += me.kills;
     d.stats.xp += me.kills * 25 + (won ? 80 : 20);
-    d.battle.played++;
-    if (won) d.battle.wins++;
+    if (!survival) { d.battle.played++; if (won) d.battle.wins++; }
     const best = me.kills > d.battle.best;
     if (best) d.battle.best = me.kills;
+    if (r.event) d.meta.medals += won || survival ? 3 : 1;     // tournament participation medals
     this.save.save();
-    return { coins, best: best && me.kills > 0 };
+    const earned = this.progress.onBattle(r, me);
+    for (const e of earned) this.ui.toast(`${e.kind === 'daily' ? 'Objective' : 'Achievement'}: ${e.name} +${e.reward}`, 'good');
+    this.analytics.track('battle_end', { mode: r.mode, won, kills: me.kills, secs: Math.round(r.time), online: !!r.online });
+    if (r.event) this.analytics.track('tournament_completed', { event: r.event, kills: me.kills });
+    this.backend.saveCloud();
+    return { coins, best: best && me.kills > 0, earned };
   }
 
   pause() {
@@ -315,6 +341,10 @@ export class Game {
     world.stop();
     this.input.enabled = false; this.input.reset();
     const result = this.rewards.settle(level, world.stats, win);
+    this.analytics.track(win ? 'mission_complete' : 'mission_failed', { mission: level.id, kills: world.stats.kills || 0 });
+    result.earned = this.progress.onMission(win, world.stats.kills);
+    for (const e of result.earned) this.ui.toast(`${e.kind === 'daily' ? 'Objective' : 'Achievement'}: ${e.name} +${e.reward}`, 'good');
+    this.backend.saveCloud();
     this.state.set(win ? State.COMPLETE : State.GAMEOVER);
     this.audio.jingle(win ? 'victory' : 'defeat');
     if (win) { this.radio.clear(); this.radio.say(`m${level.id}.win`, 'high'); }
@@ -330,7 +360,7 @@ export class Game {
     if (this._cool > 0) { this._cool -= dt; return; }
     this._slowT = this._ema > 1 / 42 ? (this._slowT || 0) + dt : 0;
     if (this._slowT > 3) {
-      const s = this.save.data.settings, next = { high: 'medium', medium: 'low' }[s.quality];
+      const s = this.save.data.settings, next = { ultra: 'high', high: 'medium', medium: 'low' }[s.quality];
       this._slowT = 0; this._cool = 8;
       if (!next) return;
       s.quality = next; this.save.save(); this.applySettings();
@@ -339,6 +369,7 @@ export class Game {
   }
   update(dt) {
     this._perfGuard(dt);
+    pollGamepad(this.input);
     if (!this.state.is(State.PAUSED)) this.radio.update(dt);
     if (this.input.consumePause()) {
       if (this.ui.anyModal()) this.ui.closeTopModal();           // Esc closes the open dialog first

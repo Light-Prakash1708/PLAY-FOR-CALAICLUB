@@ -1,5 +1,17 @@
 # Sky Strike: handoff notes (continue in any account)
 
+> **2.0 (2026-11-29):** Survival mode, the Pilot hub (objectives, achievements, cosmetic store), tournament event links (`admin.html`), gamepad, ULTRA graphics, analytics and a backend for verified purchases. See `CHANGELOG.md` and `docs/`. Run the new tests with `node tools/qa/v2.mjs`.
+>
+> **Turning on the backend:**
+> 1. Create a Supabase project.
+> 2. `supabase link`, `supabase db push`, then `supabase functions deploy entitlements create-order verify-payment razorpay-webhook submit-score`.
+> 3. `supabase secrets set RAZORPAY_KEY_ID=rzp_test_... RAZORPAY_KEY_SECRET=... RAZORPAY_WEBHOOK_SECRET=...`
+> 4. Enable "Anonymous sign-ins" in Supabase Auth.
+> 5. Point the Razorpay webhook at `/functions/v1/razorpay-webhook` (events payment.captured, payment.failed, order.paid, refund.processed).
+> 6. In Vercel, set `SKY_SUPABASE_URL`, `SKY_SUPABASE_ANON_KEY`, `SKY_RAZORPAY_KEY_ID` (and optionally `SKY_POSTHOG_KEY`), with build command `npm run build` and output `dist/app`.
+>
+> Use test keys first.
+
 Hackathon: Calcutta AI Club Vibe Coders Hackathon Ed. 3, theme "Play". Team Catalyst Minds.
 
 ## Run it

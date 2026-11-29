@@ -3,6 +3,7 @@
 // limits and bot difficulty.
 
 export const BATTLE = {
+  SURVIVAL_TIME: 600,
   ROUND_TIME: 150,          // seconds; one round is always under 3 minutes
   SUDDEN_DEATH: 20,         // extra seconds if the score is tied at the horn
   MAP_R: 1900,              // hard edge of the battleground (aircraft are herded back)

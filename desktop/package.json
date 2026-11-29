@@ -1,0 +1,13 @@
+{
+  "name": "sky-strike-desktop",
+  "version": "2.0.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-game": "node -e \"require('fs').mkdirSync('game',{recursive:true});require('fs').copyFileSync('../dist/sky-strike.html','game/sky-strike.html')\"",
+    "start": "npm run prepare-game && electron .",
+    "dist": "npm run prepare-game && electron-builder --win --linux"
+  },
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" },
+  "build": { "appId": "com.sona.skystrike", "productName": "Sky Strike", "files": ["main.cjs", "game/**"] }
+}

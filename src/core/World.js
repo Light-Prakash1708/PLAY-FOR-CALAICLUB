@@ -48,6 +48,7 @@ export class World {
     this.vibration = settings.vibration;
     this.touch = this.game.input.usedTouch || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.player.reset(aircraft, stats, settings.sensitivity);
+    this.player.trailRGB = this.game.inventory ? this.game.inventory.trailRGB() : null;
     this.controller.autopilot = null;
     this.weapons.reset();
     this.assist = settings.assist || 0;

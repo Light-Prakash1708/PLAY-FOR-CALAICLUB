@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Strike: Tournament Admin</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0f1d26;color:#eaf4f6;margin:0;padding:2rem 1rem}
+main{max-width:640px;margin:auto}h1{font-size:1.6rem;margin:0 0 .3rem}p.sub{color:#9fb7bf;margin:0 0 1.5rem}
+label{display:block;font-size:.85rem;margin:.9rem 0 .3rem;color:#9fb7bf}input,select,textarea{width:100%;box-sizing:border-box;padding:.6rem;border-radius:.5rem;border:1px solid #2c4652;background:#162a35;color:#fff;font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.7rem}button{margin-top:1.2rem;padding:.8rem 1.2rem;border:0;border-radius:.6rem;background:#E23B3F;color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+.out{margin-top:1.5rem;padding:1rem;border-radius:.7rem;background:#162a35;display:none}.out code{word-break:break-all;font-size:.85rem}
+.pkg{margin-top:2rem;font-size:.85rem;color:#9fb7bf}.pkg b{color:#fff}
+</style></head><body><main>
+<h1>Sky Strike tournament admin</h1>
+<p class="sub">Create a branded event link. Players open it and the game shows your event, logo and rules. No sign-up for players.</p>
+<label>Event name *</label><input id="n" maxlength="40" placeholder="SNU Gaming Fest 2026">
+<label>Presented by (sponsor)</label><input id="s" maxlength="40" placeholder="Your sponsor">
+<label>Logo URL (https, square PNG)</label><input id="l" placeholder="https://...">
+<label>Accent colour</label><input id="c" type="color" value="#E23B3F">
+<div class="row">
+<div><label>Mode</label><select id="mode"><option value="team">Team Battle</option><option value="survival">Survival</option></select></div>
+<div><label>Battleground</label><select id="m"><option value="">Player's choice</option><option value="desert">Desert</option><option value="ocean">Ocean Strait</option><option value="city">Metro City</option><option value="peaks">Peaks</option><option value="lava">Volcano</option><option value="warzone">Warzone</option></select></div>
+<div><label>Squad / skill</label><select id="z"><option value="">Any size</option><option value="2">2 v 2</option><option value="3">3 v 3</option><option value="4">4 v 4</option></select><select id="d" style="margin-top:.4rem"><option value="">Any skill</option><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
+</div>
+<label>Rules shown to players</label><textarea id="r" maxlength="160" rows="2" placeholder="Best kills in Team Battle by 6 pm. Show the result screen at the desk."></textarea>
+<label>Event ends (link stops working after this date)</label><input id="end" type="date">
+<label>Game URL</label><input id="g">
+<button id="go">Create event link</button>
+<div class="out" id="out"><b>Share this link:</b><p><code id="link"></code></p><button id="copy" style="margin-top:.2rem">Copy link</button></div>
+<div class="pkg"><p><b>Campus Starter</b>: branded link, rules, result screen check-in. <b>Campus Pro</b>: plus online leaderboard and score validation (needs the backend). <b>Championship</b>: plus brackets, certificates and sponsor slots. See docs/SKY_STRIKE_2_MONETISATION_SPEC.md.</p></div>
+</main><script>
+const $=(i)=>document.getElementById(i);
+$('g').value=location.href.replace(/admin\.html.*$/,'');
+const enc=(e)=>btoa(unescape(encodeURIComponent(JSON.stringify(e)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+$('go').onclick=()=>{const n=$('n').value.trim();if(!n){alert('Give the event a name');return;}
+const e={v:1,n,s:$('s').value.trim(),l:$('l').value.trim(),c:$('c').value,mode:$('mode').value,m:$('m').value||undefined,z:$('z').value?+$('z').value:undefined,d:$('d').value||undefined,r:$('r').value.trim(),end:$('end').value||undefined};
+$('link').textContent=$('g').value.replace(/#.*$/,'')+'#event='+enc(e);$('out').style.display='block';};
+$('copy').onclick=async()=>{const t=$('link').textContent;try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied!';}catch(_){const r=document.createRange();r.selectNode($('link'));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand('copy');$('copy').textContent='Copied!';}setTimeout(()=>$('copy').textContent='Copy link',1500);};
+</script></body></html>

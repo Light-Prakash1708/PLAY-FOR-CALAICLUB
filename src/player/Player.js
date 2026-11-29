@@ -105,7 +105,7 @@ export class Player {
     this._render(ctx, q);
   }
   _render(ctx, q) {
-    this.trail.drawRibbon(ctx, this.x - Math.cos(this.a) * this.def.size * 0.8, this.y - Math.sin(this.a) * this.def.size * 0.8, 6 * q + 4, '255,255,255', 0.34, q > 0.6 ? 10 : 5);
+    this.trail.drawRibbon(ctx, this.x - Math.cos(this.a) * this.def.size * 0.8, this.y - Math.sin(this.a) * this.def.size * 0.8, 6 * q + 4, this.trailRGB || '255,255,255', 0.34, q > 0.6 ? 10 : 5);
     const blink = this.invuln > 0 && !this.shield && Math.sin(this.t * 38) > 0;
     const power = (0.7 + 0.6 * (this.speed / this.stats.speed)) * (this.boostT > 0 ? 1.5 : 1);
     const wob = this.wobble > 0 ? Math.sin(this.t * 60) * 0.18 * this.wobble : 0;   // knocked about by the hit
