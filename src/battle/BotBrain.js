@@ -14,8 +14,12 @@ export class BotBrain {
     this.cmd = { steer: true, angle: 0, throttle: 1, fire: false, missile: false, boost: false, flare: false };
   }
 
+  /** Squad orders from a human leader on this team (see Tactics.js): focus, cover, form up, free hunt. */
+  _order(world) { const o = world.orders && world.orders[this.f.team]; return o && o.leader && o.leader.alive ? o : null; }
+
   _pickTarget(world) {
-    const f = this.f;
+    const f = this.f, ord = this._order(world);
+    if (ord && ord.mode === 'focus' && ord.target && ord.target.alive) return ord.target;
     let best = null, bestScore = 1e9;
     for (const o of world.fighters) {
       if (!o.alive || o.team === f.team) continue;
@@ -27,12 +31,38 @@ export class BotBrain {
       // spread out: don't all dog-pile the same jet (the player especially)
       s += world.huntedBy(o, f) * 150 + (o.human ? 40 : 0);
       if (!world.zone.inside(o.x, o.y)) s += 150;              // let the zone do the work
+      if (ord && (ord.mode === 'cover' || ord.mode === 'form')) {
+        // protect the leader: prefer jets hunting the leader or close to them
+        const dl = Math.hypot(o.x - ord.leader.x, o.y - ord.leader.y);
+        s += dl * 0.6 - (o.brain && o.brain.target === ord.leader ? 400 : 0);
+        if (ord.mode === 'form' && dl > 520) continue;            // in formation: only engage what threatens the formation
+      }
       if (s < bestScore) { bestScore = s; best = o; }
     }
     return best;
   }
 
+  /** Holds a V-formation slot behind the leader when ordered to form up and nothing threatens the formation. */
+  _formSlot(world, dt) {
+    const ord = this._order(world), f = this.f;
+    if (!ord || ord.mode !== 'form' || ord.leader === f) return false;
+    if (this.target && Math.hypot(this.target.x - ord.leader.x, this.target.y - ord.leader.y) < 520) return false;
+    const mates = world.fighters.filter((o) => o.team === f.team && o.alive && o.brain && o !== ord.leader);
+    const i = mates.indexOf(f); if (i < 0) return false;
+    const L = ord.leader, side = i % 2 ? 1 : -1, row = Math.floor(i / 2) + 1;
+    const back = 70 * row, lat = 62 * row * side;
+    const sx = L.x - Math.cos(L.a) * back - Math.sin(L.a) * lat, sy = L.y - Math.sin(L.a) * back + Math.cos(L.a) * lat;
+    const dx = sx - f.x, dy = sy - f.y, d = Math.hypot(dx, dy);
+    // steer to the slot; once there, match the leader's heading and speed
+    this.formWant = d > 40 ? Math.atan2(dy, dx) : L.a + angDiff(L.a, Math.atan2(dy, dx)) * 0.2;
+    this.formThrottle = d > 160 ? 1 : d > 40 ? 0.9 : clamp(L.speed / Math.max(1, f.stats.speed), 0.35, 1);
+    this.formBoost = d > 380;
+    f.inFormation = d < 70;
+    return true;
+  }
+
   think(dt, world) {
+    this.f.inFormation = false;
     const f = this.f, c = this.cmd, zone = world.zone;
     c.fire = false; c.missile = false; c.boost = false; c.flare = false; c.shield = false; c.throttle = 1;
     this.retargetT -= dt;
@@ -62,6 +92,8 @@ export class BotBrain {
     } else if (out > -60) {
       want = zoneAng;
       if (out > 120) c.boost = true;
+    } else if (this._formSlot(world, dt)) {
+      want = this.formWant; c.throttle = this.formThrottle; c.boost = this.formBoost;
     } else if (t) {
       const dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy);
       const tt = d / BATTLE.BULLET_SPEED;

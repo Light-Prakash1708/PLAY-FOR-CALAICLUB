@@ -5,6 +5,7 @@ import { LINES, CAST } from '../story/script.js';
 import { LEVELS } from '../data/levels.js';
 import { AIRCRAFT_BY_ID } from '../data/aircraft.js';
 import { fmt, formatTime } from '../core/utils.js';
+import { posterURL, POSTER_ART } from '../art/MissionPoster.js';
 
 const stars3 = (n) => `<span class="stars3">${[1, 2, 3].map((i) => ic('star', i <= n ? 'on' : '')).join('')}</span>`;
 const pips = (n) => `<span class="pips">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -15,7 +16,7 @@ export class LevelSelectUI {
     this.el = ui.addScreen('levels', `
       <div class="head"><button class="ibtn" data-act="to-menu">${ic('back')}</button><h2>CAMPAIGN</h2>${starChip()}${coinChip()}</div>
       <div class="scroll js-levels"></div>`);
-    ui.addModal('brief', `<div class="kicker js-bk"></div><h3 class="js-bn"></h3><div class="brief-act js-bact"></div><p class="js-bd"></p>
+    ui.addModal('brief', `<div class="brief-poster js-bposter"></div><div class="kicker js-bk"></div><h3 class="js-bn"></h3><div class="brief-act js-bact"></div><p class="js-bd"></p>
       <div class="brief-quote js-bq"></div>
       <div class="brief-box">
         <div class="line"><span>Objective</span><b class="js-bo" style="font-size:1.15em"></b></div>
@@ -38,14 +39,36 @@ export class LevelSelectUI {
     this.ui.$('.js-levels').innerHTML = LEVELS.map((l) => {
       const rec = d.levels[l.id] || { stars: 0, best: 0, done: false };
       const locked = l.id > d.unlockedLevel;
-      return `<button class="lv card ${locked ? 'locked' : ''} ${rec.done ? 'done' : ''}" data-act="level" data-id="${l.id}">
-        <span class="num">${locked ? ic('lock') : l.id}</span>
-        <span class="info"><span class="name">${l.name}${rec.done ? ic('check', 'ok') : ''}</span>
-          <span class="brief">${locked ? `Complete Mission ${l.id - 1} to unlock.` : l.brief}</span>
-          <span class="meta">${pips(l.difficulty)}<span class="rew">${ic('coin')}${fmt(l.reward)}</span></span></span>
-        <span class="side">${stars3(rec.stars)}<span class="best">${rec.best ? 'BEST ' + fmt(rec.best) : rec.done ? '' : locked ? 'LOCKED' : 'NEW'}</span></span>
+      const art = POSTER_ART[l.id] || {}, next = !locked && !rec.done;
+      return `<button class="lv card ${locked ? 'locked' : ''} ${rec.done ? 'done' : ''} ${next ? 'next' : ''}" data-act="level" data-id="${l.id}">
+        <span class="lv-poster" data-pid="${l.id}" data-locked="${locked ? 1 : 0}">
+          <span class="lv-act">${art.act || ''}</span>
+          <span class="lv-no">MISSION ${String(l.id).padStart(2, '0')}</span>
+          ${locked ? `<span class="lv-lock">${ic('lock')}</span>` : stars3(rec.stars)}
+          ${next ? '<span class="lv-new">NEXT MISSION</span>' : ''}
+          <span class="lv-title"><span class="name">${l.name}${rec.done ? ic('check', 'ok') : ''}</span><span class="lv-tag">${locked ? `Complete Mission ${l.id - 1} to declassify` : art.tag || ''}</span></span>
+        </span>
+        <span class="info">
+          <span class="brief">${locked ? (art.boss ? 'Intel: a heavy enemy signature has been detected.' : 'Intel classified until you clear the previous mission.') : l.brief}</span>
+          <span class="meta">${pips(l.difficulty)}<span class="rew">${ic('coin')}${fmt(l.reward)}</span><span class="best">${rec.best ? 'BEST ' + fmt(rec.best) : ''}</span></span></span>
       </button>`;
     }).join('');
+    this._paintPosters();
+  }
+  /** Paints posters a few at a time so opening the campaign never stalls a frame for long. */
+  _paintPosters() {
+    const els = [...this.ui.$('.js-levels').querySelectorAll('.lv-poster')];
+    let i = 0;
+    const step = () => {
+      const t0 = performance.now();
+      while (i < els.length && performance.now() - t0 < 12) {
+        const el = els[i++], l = LEVELS[+el.dataset.pid - 1], url = posterURL(l, el.dataset.locked === '1');
+        if (url) el.style.backgroundImage = `url(${url})`;
+      }
+      if (i < els.length) requestAnimationFrame(step);
+    };
+    const go = () => (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(step));
+    go();
   }
   openBrief(id) {
     const d = this.game.save.data, ui = this.ui;
@@ -53,6 +76,7 @@ export class LevelSelectUI {
     const l = LEVELS[id - 1], rec = d.levels[id];
     this.pending = id;
     ui.$('.js-bk').textContent = `MISSION ${l.id} OF ${LEVELS.length}`;
+    { const u = posterURL(l, false), p = ui.$('.js-bposter'); p.style.backgroundImage = u ? `url(${u})` : ''; p.textContent = (POSTER_ART[l.id] || {}).tag || ''; }
     ui.$('.js-bn').textContent = l.name;
     ui.$('.js-bd').textContent = l.brief;
     // the story beat for this mission, as a radio quote

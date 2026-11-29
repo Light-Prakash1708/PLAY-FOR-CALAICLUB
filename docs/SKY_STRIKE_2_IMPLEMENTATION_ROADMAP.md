@@ -7,7 +7,7 @@
 | 2 Gameplay | **Survival mode** (priority 1); daily objectives | Done. Boss Rush, branching choices and voice acting are next |
 | 3 Economy | Catalogue, central Inventory, achievements, dailies, medals, pilot hub UI | Done |
 | 4 Backend | Supabase schema with RLS; Edge Functions for entitlements, Razorpay orders, verification, webhook and refunds; client adapter | Code done. **Not deployed:** needs a Supabase project plus Razorpay test keys from the owner |
-| 5 Tournaments | Event links (branding, rules, end date), `admin.html`, medals, score-validation function, leaderboard tables | Done for links. Hosted leaderboard needs Phase 4 deployed |
+| 5 Tournaments | **Removed** (college-fest direction dropped 2026-11-29) | n/a |
 | 6 Platforms | Gamepad support, Electron scaffold, Android checklist | Scaffold. No APK or Steam build produced |
 | 7 Analytics | Anonymous event tracking (game_open, mission_*, battle_*, checkout_*, tournament_*) with an opt-out | Done (inactive until a key is set) |
 

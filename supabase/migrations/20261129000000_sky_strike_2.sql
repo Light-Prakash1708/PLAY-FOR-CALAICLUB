@@ -64,17 +64,16 @@ create table if not exists wallet_ledger (
   reason text not null,
   created_at timestamptz not null default now()
 );
-create table if not exists sponsor_campaigns (
+create table if not exists challenges (
   id text primary key,
   name text not null,
-  sponsor text,
   config jsonb not null,
   starts_at timestamptz, ends_at timestamptz,
   active boolean not null default true
 );
-create table if not exists tournament_entries (
+create table if not exists challenge_entries (
   id uuid primary key default gen_random_uuid(),
-  event_id text not null references sponsor_campaigns(id),
+  event_id text not null references challenges(id),
   user_id uuid not null references auth.users(id),
   call_sign text,
   mode text not null,
@@ -83,7 +82,7 @@ create table if not exists tournament_entries (
   created_at timestamptz not null default now()
 );
 create table if not exists leaderboard_scores (
-  event_id text not null references sponsor_campaigns(id),
+  event_id text not null references challenges(id),
   user_id uuid not null references auth.users(id),
   call_sign text,
   best_kills integer not null default 0,
@@ -104,8 +103,8 @@ alter table transactions enable row level security;
 alter table entitlements enable row level security;
 alter table inventory enable row level security;
 alter table wallet_ledger enable row level security;
-alter table sponsor_campaigns enable row level security;
-alter table tournament_entries enable row level security;
+alter table challenges enable row level security;
+alter table challenge_entries enable row level security;
 alter table leaderboard_scores enable row level security;
 alter table analytics_events enable row level security;
 
@@ -116,9 +115,9 @@ create policy "own orders" on orders for select using (auth.uid() = user_id);
 create policy "own entitlements" on entitlements for select using (auth.uid() = user_id);
 create policy "own inventory" on inventory for select using (auth.uid() = user_id);
 create policy "own ledger" on wallet_ledger for select using (auth.uid() = user_id);
-create policy "campaigns readable" on sponsor_campaigns for select using (active);
+create policy "challenges readable" on challenges for select using (active);
 create policy "leaderboard readable" on leaderboard_scores for select using (true);
--- transactions, tournament_entries, analytics_events: no client policies (service role only)
+-- transactions, challenge_entries, analytics_events: no client policies (service role only)
 
 insert into product_catalog (sku, name, price_paise, platforms) values
   ('phoenix_elite_skin', 'Phoenix Elite Skin', 9900, '{web}'),

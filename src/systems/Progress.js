@@ -7,12 +7,17 @@ export const ACHIEVEMENTS = [
   { id: 'wins_10', name: 'Veteran', desc: 'Win 10 Team Battles', reward: 600, test: (d) => d.battle.wins >= 10 },
   { id: 'ace_5', name: 'Ace in a Day', desc: '5 kills in one battle', reward: 250, test: (d) => d.battle.best >= 5 },
   { id: 'survive_180', name: 'Still Flying', desc: 'Survive 3 minutes in Survival', reward: 300, test: (d) => d.battle.survivalBest >= 180 },
+  { id: 'squad_first', name: 'Wingmate', desc: 'Play an online battle with a friend', reward: 150, test: (d) => (d.meta.squad || []).some((e) => e.games >= 1) },
+  { id: 'squad_5', name: 'Wingmen', desc: '5 online battles with the same friend (unlocks Squad Violet)', reward: 400, test: (d) => (d.meta.squad || []).some((e) => e.games >= 5) },
+  { id: 'orders_20', name: 'Squadron Leader', desc: 'Give your wingmen 20 orders', reward: 200, test: (d) => (d.stats.orders || 0) >= 20 },
   { id: 'missions_5', name: 'Rookie No More', desc: 'Complete 5 campaign missions', reward: 300, test: (d) => Object.values(d.levels).filter((l) => l.done).length >= 5 },
   { id: 'campaign', name: 'Operation Firebreak', desc: 'Finish the campaign', reward: 2000, test: (d) => d.levels[15] && d.levels[15].done },
 ];
 const DAILY_POOL = [
   { id: 'kills', name: 'Down 12 enemies', goal: 12, reward: 150 },
   { id: 'battles', name: 'Play 2 Team Battles', goal: 2, reward: 120 },
+  { id: 'orders', name: 'Give your squad 5 orders', goal: 5, reward: 120 },
+  { id: 'online', name: 'Fly a battle with a friend online', goal: 1, reward: 200 },
   { id: 'win', name: 'Win a Team Battle', goal: 1, reward: 150 },
   { id: 'mission', name: 'Complete a campaign mission', goal: 1, reward: 120 },
   { id: 'survive', name: 'Survive 90 s in Survival', goal: 90, reward: 150 },
@@ -56,7 +61,8 @@ export class Progress {
   }
   onBattle(r, me) {
     if (r.mode === 'survival') this._bump('survive', Math.floor(r.time), true);
-    else { this._bump('battles', 1); if (r.winner === me.team) this._bump('win', 1); }
+    else { this._bump('battles', 1); if (r.winner === me.team) this._bump('win', 1); if (r.online) this._bump('online', 1); }
+    if (r.orders) this._bump('orders', r.orders);
     this._bump('kills', me.kills);
     return this.settle();
   }

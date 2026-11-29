@@ -1,5 +1,6 @@
 // The gameplay simulation for one mission. Owns every in-flight object and is
 // rebuilt from scratch state on each start(), so restarts are always clean.
+import { LINES } from '../story/script.js';
 import { CONFIG } from './GameConfig.js';
 import { rand, TAU, clamp } from './utils.js';
 import { Player } from '../player/Player.js';
@@ -65,7 +66,7 @@ export class World {
     // presentation: push-in camera + letterbox at the start, a closing zone for boss fights
     this.z = 1.45; this.lb = 1; this.introT = 2.2;
     this.arenaR = CONFIG.ARENA_RADIUS; this.arenaTarget = this.arenaR; this.zoneOn = false;
-    this.midSaid = false; this.lowSaid = false; this.hurtA = 0;
+    this.midSaid = false; this.lowSaid = false; this.cleanSaid = false; this.bossHalf = false; this.streak = 0; this.lastKillT = -9; this.hurtA = 0;
     this.glows.length = 0;
     // take-off: start on a runway below the arena centre and climb away
     const pl = this.player;
@@ -104,6 +105,10 @@ export class World {
     const d = e.def, st = this.stats;
     if (!silent) {
       st.kills++; st.score += d.score; st.coins += d.coins;
+      // kill streaks get a word from the squad (radio drops it if busy, so it never nags)
+      this.streak = (this.time - (this.lastKillT || -9) < 4.5 ? (this.streak || 0) : 0) + 1; this.lastKillT = this.time;
+      if (this.streak === 3) this.say('camp.streak', 'low');
+      if (this.streak === 5) this.say('camp.rampage', 'normal');
       this.vfx.text(e.x, e.y - d.size - 6, `+${d.coins}`, '#FFD24A', d.boss ? 30 : 19);
     }
     if (d.boss) {
@@ -279,6 +284,9 @@ export class World {
       if (!this.midSaid && this.level.progress() >= 0.5) { this.midSaid = true; this.say(`m${id}.mid`, 'normal'); }
       if (p.alive && p.hp < p.maxHp * 0.3 && !this.lowSaid) { this.lowSaid = true; this.say('camp.lowhp', 'low'); }
       if (p.hp > p.maxHp * 0.6) this.lowSaid = false;
+      if (!this.cleanSaid && this.level.progress() >= 0.6 && p.hp >= p.maxHp * 0.98 && this.stats.kills >= 6) { this.cleanSaid = true; this.say('camp.clean', 'low'); }
+      const b = this.boss;
+      if (b && b.alive && !b.dying && !this.bossHalf && b.hp < b.maxHp * 0.5) { this.bossHalf = true; this.say(`m${id}.bosshalf` in LINES ? `m${id}.bosshalf` : 'boss.half', 'normal'); }
     }
     // presentation: intro push-in, letterbox, closing boss zone
     if (this.introT > 0) this.introT -= realDt;

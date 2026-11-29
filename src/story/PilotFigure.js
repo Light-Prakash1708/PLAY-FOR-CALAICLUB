@@ -6,6 +6,7 @@ const LOOKS = {
   sen: { skin: '#C98D63', skinD: '#A8704C', helmet: '#2E5E6E', helmetD: '#1F4250', jacket: '#24384F', jacketD: '#18273A', collar: '#E9E2D2', goggles: 'up', lens: '#7FE0D8', extra: 'headset', hair: '#2A1A14', badge: '#FFD24A' },
   falcon: { skin: '#F2C9A6', skinD: '#D9A985', helmet: '#7A4A2A', helmetD: '#5A3520', jacket: '#6B3E26', jacketD: '#4E2C1B', collar: '#EDE4D3', goggles: 'up', lens: '#9FE3FF', extra: 'grin', badge: '#3D8BFF' },
   hawk: { skin: '#D9A27A', skinD: '#B98560', helmet: '#4F5B3A', helmetD: '#3A4429', jacket: '#5A4A32', jacketD: '#40341F', collar: '#D8D2C2', goggles: 'down', lens: '#3C6E58', extra: 'mustache', badge: '#7FB3FF' },
+  wing: { skin: '#E0B38E', skinD: '#C29470', helmet: '#1F7A80', helmetD: '#145A5F', jacket: '#2F4A5C', jacketD: '#1F3442', collar: '#E9E2D2', goggles: 'up', lens: '#9FE3FF', extra: 'headset', badge: '#5AE6D7' },
   vex: { skin: '#D7C0B0', skinD: '#B49B8A', helmet: '#3A1418', helmetD: '#250A0D', jacket: '#2A2226', jacketD: '#18131A', collar: '#6B1A20', goggles: 'down', lens: '#FF3B3B', extra: 'scar', badge: '#FF4B4B' },
 };
 

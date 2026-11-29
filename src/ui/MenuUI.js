@@ -39,7 +39,6 @@ export class MenuUI {
         <div class="menu-cur">${starChip()}${coinChip()}</div>
       </div>
       <div class="menu-logo">${LOGO}</div>
-      <div class="ev-banner js-evb" style="display:none"></div>
       <div class="menu-main">
         <button class="btn play battle-go" data-act="battle">${ic('burst')} TEAM BATTLE<small class="js-bsub">3 v 3 dogfight · play online with a friend · 2½ min</small></button>
         <button class="btn play teal camp-go" data-act="campaign">CAMPAIGN<small class="js-next"></small></button>
@@ -106,9 +105,6 @@ export class MenuUI {
     m.querySelector('.js-dailytxt').textContent = ds.claimed ? 'Come back tomorrow' : `Claim ${ds.amount} coins`;
     const left = g.progress.daily().filter((o) => !o.claimed).length;
     m.querySelector('.js-phsub').textContent = left ? `${left} objective${left > 1 ? 's' : ''} today · store` : 'All objectives done · store';
-    const ev = g.events.current, evb = m.querySelector('.js-evb');
-    evb.style.display = ev ? '' : 'none';
-    if (ev) { evb.style.setProperty('--ev', ev.c); evb.textContent = `${ev.n}${ev.s ? ' · presented by ' + ev.s : ''}`; }
   }
   renderDaily() {
     const ds = this.game.rewards.dailyStatus();

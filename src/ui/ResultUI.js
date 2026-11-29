@@ -1,3 +1,4 @@
+import { LINES, CAST } from '../story/script.js';
 // Pause menu, victory screen and game-over screen.
 import { ic, LOGO_PLANE } from '../art/Icons.js';
 import { fmt, formatTime } from '../core/utils.js';
@@ -24,6 +25,7 @@ export class ResultUI {
       <div class="res-rating js-rating"></div>
       <div class="res-rows js-vrows"></div>
       <div class="res-note js-vnote"></div>
+      <div class="res-debrief js-vdeb"></div>
       <div class="row" style="display:flex;gap:.6em;margin-top:.8em"><button class="btn white small" data-act="replay" style="flex:1">${ic('replay')}REPLAY</button><button class="btn" data-act="continue" style="flex:1.4">CONTINUE${ic('next')}</button></div>
       <div style="text-align:center"><button class="link" data-act="quit" style="color:var(--ink-soft)">Main menu</button></div></div>`, 'overlay');
     ui.addScreen('gameover', `<div class="panel card">
@@ -78,6 +80,9 @@ export class ResultUI {
     if (r.firstClear && !last) notes.push(`Mission ${level.id + 1} unlocked`);
     if (r.levelUp) notes.push('Pilot rank up!');
     ui.$('.js-vnote').textContent = notes.join('  -  ');
+    // the debrief: a short scene that moves the story on (also played over the radio)
+    const deb = LINES[`m${level.id}.debrief`], name = (this.game.save.data.battle.name || 'Ember');
+    ui.$('.js-vdeb').innerHTML = deb ? '<div class="rd-h">DEBRIEF</div>' + deb.map((l) => `<div class="rd" style="--c:${CAST[l.who].color}"><b>${CAST[l.who].name}</b>${l.text.replace(/\{name\}/g, name).replace(/[<>]/g, '')}</div>`).join('') : '';
     ui.$('[data-act="continue"]').firstChild.textContent = last ? 'FINISH' : 'CONTINUE';
     ui.show('victory');
   }

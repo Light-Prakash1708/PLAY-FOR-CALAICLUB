@@ -42,6 +42,9 @@ export class NetSync {
       case 'c': if (!this.host) w._crateFx(w.fighters[d.i], d.x, d.y, d.kind); break;
       case 'z': if (!this.host) w._zoneEvent(d.ev); break;
       case 'sd': if (!this.host) { w.mode = { ...w.mode, killTarget: d.kt }; w._suddenDeath(true); } break;
+      case 'cm': { const f = w.fighters[d.from]; if (f && f.remote) w.tactics.issue(f, d.id, true, { tgt: d.tgt >= 0 ? d.tgt : null }); break; }
+      case 'ct': { const f = w.fighters[d.from]; if (f && f.remote) w.tactics.chat(f, d.text, true); break; }
+      case 'sv': if (!this.host) { const a = w.fighters[d.s], b = w.fighters[d.v]; if (a && b) w.tactics.saved(a, b); } break;
       case 'end':
         if (!this.host) {
           d.b.forEach((s, i) => { const f = w.fighters[i]; if (f) { f.kills = s[0]; f.deaths = s[1]; f.assists = s[2]; } });

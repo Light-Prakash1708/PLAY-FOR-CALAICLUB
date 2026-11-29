@@ -32,7 +32,7 @@ export function defaultSave() {
     selected: STARTER,
     settings: defaultSettings(),
     daily: { last: '', streak: 0 },
-    stats: { xp: 0, kills: 0, starsCollected: 0, missions: 0 },
+    stats: { xp: 0, kills: 0, starsCollected: 0, missions: 0, orders: 0 },
     tutorialDone: false,
     battle: defaultBattle(),
     meta: defaultMeta(),
@@ -40,7 +40,7 @@ export function defaultSave() {
 }
 const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'top' } });
 /** Progression and cosmetics (v2). Earned items only: premium entitlements are never stored here. */
-export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true });
+export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true, squad: [] });
 
 const num = (v, d, lo = 0, hi = 1e9) => (typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : d);
 const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
@@ -87,7 +87,7 @@ export function validateSave(raw) {
   const dl = raw.daily || {};
   d.daily = { last: typeof dl.last === 'string' ? dl.last.slice(0, 10) : '', streak: int(dl.streak, 0, 0, 100000) };
   const st = raw.stats || {};
-  d.stats = { xp: int(st.xp, 0), kills: int(st.kills, 0), starsCollected: int(st.starsCollected, 0), missions: int(st.missions, 0) };
+  d.stats = { xp: int(st.xp, 0), kills: int(st.kills, 0), starsCollected: int(st.starsCollected, 0), missions: int(st.missions, 0), orders: int(st.orders, 0) };
   d.tutorialDone = !!raw.tutorialDone;
   const b = raw.battle || {}, bc = b.cfg || {};
   d.battle = { played: int(b.played, 0), wins: int(b.wins, 0), best: int(b.best, 0, 0, 999), survivalBest: int(b.survivalBest, 0, 0, 36000),
@@ -107,6 +107,7 @@ export function validateSave(raw) {
   const eq = m.equip || {};
   if (typeof eq.trail === 'string' && CATALOG_BY_ID[eq.trail]) dm.equip.trail = eq.trail;
   dm.analytics = m.analytics !== false;
+  if (Array.isArray(m.squad)) dm.squad = m.squad.slice(0, 8).filter((e) => e && typeof e.name === 'string').map((e) => ({ name: e.name.replace(/[^A-Z0-9 _.-]/gi, '').slice(0, 12), games: int(e.games, 0, 0, 1e5), wins: int(e.wins, 0, 0, 1e5), last: int(e.last, 0, 0, 1e13) }));
   return d;
 }
 

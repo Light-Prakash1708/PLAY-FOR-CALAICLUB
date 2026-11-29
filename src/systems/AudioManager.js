@@ -344,6 +344,9 @@ const SFX = {
   casing: { min: 0.09, play: (a, t, d) => { a._tone('triangle', 2600 + Math.random() * 900, t + 0.12, 0.05, 0.025, d); } },
   shockwave: { min: 0.2, play: (a, t, d) => { a._noise(t, 0.5, 0.25, d, 'lowpass', 600, 80); a._tone('sine', 70, t, 0.45, 0.3, d, 0, 30); } },
   radioOn: { min: 0.2, play: (a, t, d) => { a._noise(t, 0.09, 0.07, d, 'bandpass', 2400, 1800); a._tone('square', 1800, t + 0.02, 0.04, 0.035, d, 5000); } },
+  // squad comms: two-tone push-to-talk chirp over a burst of band-limited static
+  comm: { min: 0.12, play: (a, t, d) => { a._noise(t, 0.16, 0.06, d, 'bandpass', 2200, 1400); a._tone('square', 1320, t, 0.05, 0.035, d, 4000); a._tone('square', 990, t + 0.06, 0.06, 0.03, d, 4000); } },
+  order: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.1, 0.05, d, 'bandpass', 2600, 1800); a._tone('square', 880, t, 0.05, 0.035, d, 4000); a._tone('square', 1320, t + 0.06, 0.05, 0.035, d, 4000); a._tone('square', 1760, t + 0.12, 0.07, 0.03, d, 4000); } },
   radioOff: { min: 0.2, play: (a, t, d) => { a._noise(t, 0.12, 0.06, d, 'bandpass', 1600, 900); } },
   shieldUp: { min: 0.3, play: (a, t, d) => { a._tone('sine', 300, t, 0.5, 0.2, d, 0, 900); a._tone('triangle', 600, t + 0.05, 0.45, 0.12, d, 0, 1800); a._noise(t, 0.4, 0.12, d, 'bandpass', 1200, 4000); } },
   shieldDown: { min: 0.3, play: (a, t, d) => { a._tone('sine', 700, t, 0.35, 0.14, d, 0, 180); a._noise(t, 0.25, 0.08, d, 'bandpass', 2000, 400); } },

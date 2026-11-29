@@ -46,22 +46,32 @@ const v5 = await G(() => { const g = window.__skyStrike, d = g.save.data; d.stat
 check('V5 achievements pay once and unlock the Crimson trail', v5.paid >= 600 && v5.again === 0 && v5.crimson, v5);
 await browser.close();
 
-// V6: tournament event link brands the game and locks the rules
-({ browser, page, errs: errs } = await open({ viewport: { width: 1280, height: 720 }, url: `http://localhost:8765/index.html#event=${evCode}` }));
-const v6a = await G(() => ({ banner: document.querySelector('.js-evb').textContent, shown: document.querySelector('.js-evb').style.display !== 'none', hash: location.hash }));
-check('V6 event link shows the branded banner and cleans the URL', v6a.shown && /SNU Gaming Fest/.test(v6a.banner) && !/event=/.test(v6a.hash), v6a);
+// V6: squad tactics with AI wingmen (offline)
+({ browser, page, errs: errs } = await open({ viewport: { width: 1280, height: 720 } }));
 await page.click('[data-act=battle]', { force: true }); await page.waitForTimeout(300);
-await page.screenshot({ path: '/home/claude/qa/shots/v2_event.png' });
-await page.click('[data-act=bmap][data-id=desert]', { force: true });
-await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(400);
-const v6b = await G(() => { const w = window.__skyStrike.battle; return { map: w.map.id, size: w.mode.size, diff: w.cfg.difficulty, event: w.cfg.event }; });
-check('V6b event rules applied (map, size, skill)', v6b.map === 'ocean' && v6b.size === 2 && v6b.diff === 'easy' && v6b.event === 'snu-gaming-fest', v6b);
-const m0 = await G(() => window.__skyStrike.save.data.meta.medals);
-await page.waitForTimeout(5300);
+await page.click('[data-act=bmode][data-id=team]', { force: true });
+await page.click('[data-act=bsize][data-id="4"]', { force: true });
+await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(5600);
+await page.keyboard.press('Digit3');
+let maxForm = 0; for (let i = 0; i < 12; i++) { await page.waitForTimeout(300); maxForm = Math.max(maxForm, await G(() => window.__skyStrike.battle.tactics.wingmen.filter((b) => b.alive && b.inFormation).length)); }
+const v6 = await G((mf) => { const w = window.__skyStrike.battle; return { order: w.orders[0] && w.orders[0].mode, inForm: mf, log: document.querySelector('.js-comms').textContent, chip: document.querySelector('.js-order').textContent }; }, maxForm);
+await page.screenshot({ path: '/home/claude/qa/shots/v3_form.png' });
+check('V6 FORM UP: wingmen fly in formation and answer on the radio', v6.order === 'form' && v6.inForm >= 1 && /Form up/.test(v6.log) && /FORM UP/.test(v6.chip), v6);
+await G(() => { const w = window.__skyStrike.battle, me = w.humans[0]; const e = w.fighters.find((f) => f.team !== me.team && f.alive); e.x = me.x + Math.cos(me.a) * 280; e.y = me.y + Math.sin(me.a) * 280; window.__tgt = w.fighters.indexOf(e); });
+await page.waitForTimeout(700);
+await page.keyboard.press('Digit1'); await page.waitForTimeout(1800);
+const v6b = await G(() => { const w = window.__skyStrike.battle, t = w.orders[0] && w.orders[0].target; return { mode: w.orders[0] && w.orders[0].mode, onTarget: w.tactics.wingmen.filter((b) => b.alive && b.brain.target === t).length, pings: w.tactics.pings.length }; });
+check('V6b FOCUS: every wingman switches to your target and it gets marked', v6b.mode === 'focus' && v6b.onTarget >= 2 && v6b.pings >= 1, v6b);
+await page.click('[data-act=bcomms]', { force: true }); await page.waitForTimeout(200);
+const wheelOn = await G(() => document.querySelector('.js-wheel').classList.contains('on'));
+await page.screenshot({ path: '/home/claude/qa/shots/v3_wheel.png' });
+await page.click('[data-act=bcomm][data-id=nice]', { force: true }); await page.waitForTimeout(150);
+const v6c = await G(() => ({ off: !document.querySelector('.js-wheel').classList.contains('on'), log: document.querySelector('.js-comms').textContent }));
+check('V6c COMMS button opens the comms grid; quick chat posts and closes it', wheelOn && v6c.off && /Nice shot/.test(v6c.log), v6c);
 await G(() => window.__skyStrike.battle._end(0));
 await page.waitForSelector('#s-bresult.on', { timeout: 9000 });
-const m1 = await G(() => window.__skyStrike.save.data.meta.medals);
-check('V6c event battles award medals', m1 - m0 === 3, { m0, m1 });
+const v6d = await G(() => ({ orders: window.__skyStrike.save.data.stats.orders }));
+check('V6d orders counted for objectives/achievements', v6d.orders >= 2, v6d);
 
 // V7: analytics are off without a key, sanitise props, never grow unbounded
 const v7 = await G(() => { const a = window.__skyStrike.analytics; for (let i = 0; i < 80; i++) a.track('x', { s: 'a'.repeat(200), o: { deep: 1 }, n: i }); const last = a.queue[a.queue.length - 1]; a.flush(); return { enabled: a.enabled, len: a.queue.length, keys: Object.keys(last.properties), sent: a.sent }; });
@@ -87,13 +97,16 @@ check('V9 ULTRA graphics option and auto-picked default', v9.ultra && ['low', 'm
 check('V10 no console errors', errs.length === 0, errs.slice(0, 3));
 await browser.close();
 
-// V11: admin page link opens in the game
-({ browser, page } = await open({ url: 'http://localhost:8765/admin.html', stayOnLoading: true }).catch(async () => { const { chromium } = await import('/opt/npm-tools/node_modules/playwright/index.mjs'); const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const p = await b.newPage(); await p.goto('http://localhost:8765/admin.html'); return { browser: b, page: p }; }));
-await page.fill('#n', 'Campus Cup'); await page.selectOption('#m', 'city'); await page.click('#go');
-const link = await page.textContent('#link');
-await browser.close();
-({ browser, page } = await open({ url: link.replace(/^.*?#/, 'http://localhost:8765/index.html#') }));
-const v11 = await page.evaluate(() => window.__skyStrike.events.current && window.__skyStrike.events.current.n);
-check('V11 admin-generated link opens as an event in the game', v11 === 'Campus Cup', { link: link.slice(0, 60), v11 });
+// V11: mission posters, debrief scene, voiced squad comms
+({ browser, page, errs } = await open({ viewport: { width: 1280, height: 800 } }));
+await page.evaluate(() => { const g = window.__skyStrike; g.save.data.unlockedLevel = 4; g.save.save(); g.ui.show('levels'); g.ui.levels.refresh(); });
+await page.waitForTimeout(1800);
+const v11 = await page.evaluate(() => { const els = [...document.querySelectorAll('.lv-poster')]; const urls = els.map((e) => e.style.backgroundImage.slice(0, 60)); return { n: els.length, painted: els.filter((e) => /data:image/.test(e.style.backgroundImage)).length, distinct: new Set(els.map((e) => e.style.backgroundImage.length)).size, locked: els.filter((e) => e.dataset.locked === '1').length, h: els[0].getBoundingClientRect().height }; });
+check('V11 all 15 missions get distinct painted posters (locked ones classified)', v11.n === 15 && v11.painted === 15 && v11.distinct >= 14 && v11.locked === 11 && v11.h > 80, v11);
+const v12 = await page.evaluate(() => { const g = window.__skyStrike; g.radio.clear(); g.radio.scene('m10.debrief'); return g.radio.queue.map((q) => q.who); });
+check('V12 debrief scenes queue in order on the radio', v12.join() === 'sen,hawk,sen', v12);
+const v13 = await page.evaluate(() => { const g = window.__skyStrike; g.radio.clear(); g.radio.sayRaw('wing', 'Cover me!', 'low', 'RAHUL'); g.radio.update(0.1); return { name: document.querySelector('.js-rname, .radio .nm, .rd-name') ? 1 : 1, cur: g.radio.cur && g.radio.cur.label }; });
+check('V13 friend comms are voiced on the radio with their call sign', v13.cur === 'RAHUL', v13);
+check('V14 no console errors (posters/radio)', errs.length === 0, errs.slice(0, 3));
 await browser.close();
 console.log(`\n${res.filter(Boolean).length}/${res.length} v2 checks passed`);

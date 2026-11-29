@@ -8,10 +8,14 @@ import { copyText } from './copy.js';
 import { MAPS, DIFFICULTY, SIZES } from '../battle/battleData.js';
 import { AIRCRAFT_BY_ID } from '../data/aircraft.js';
 import { State } from '../core/GameState.js';
+import { cleanChat } from '../battle/Tactics.js';
+
+export const BONDS = [[0, 'NEW WINGMATE'], [3, 'WINGMEN'], [10, 'BROTHERS IN ARMS'], [25, 'LEGENDARY DUO']];
+export const bondOf = (games) => BONDS.filter((b) => games >= b[0]).pop()[1];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MODE_TXT = { coop: 'CO-OP', versus: 'VERSUS' };
-const BATTLE_MSGS = new Set(['in', 's', 'k', 'r', 'c', 'z', 'sd', 'end']);
+const BATTLE_MSGS = new Set(['in', 's', 'k', 'r', 'c', 'z', 'sd', 'end', 'cm', 'ct', 'sv']);
 
 export class OnlineUI {
   constructor(game, ui, bui) {
@@ -45,6 +49,12 @@ export class OnlineUI {
         <input class="iv-link js-onlink" readonly aria-label="Room link">
       </div>
       <p class="on-status js-onstat"></p>
+      <div class="on-chat js-onchat">
+        <div class="on-log js-onlog"></div>
+        <form class="on-say js-onsay"><input maxlength="60" placeholder="Say something to your wingmate" aria-label="Lobby chat" autocomplete="off"><button class="btn small">SEND</button></form>
+        <div class="on-emotes">${['👋 Hi!', 'Ready?', 'Let\'s go!', 'GG', 'One more!'].map((e) => `<button data-act="onemote" data-t="${e}">${e}</button>`).join('')}</div>
+      </div>
+      <div class="on-squad js-onsquad"></div>
       <div class="row on-foot">
         <button class="btn white small" data-act="online-close">CLOSE</button>
         <button class="btn white small js-onleave" data-act="onleave">LEAVE ROOM</button>
@@ -65,6 +75,11 @@ export class OnlineUI {
     ui.on('oncopylink', () => this._copy(this._shareText(), '.js-ocl', 'COPY LINK'));
     ui.on('onshare', () => this._share());
     ui.on('onstart', () => this.start());
+    ui.on('onemote', (el) => this.say(el.dataset.t));
+    const say = ui.$('.js-onsay');
+    say.addEventListener('submit', (e) => { e.preventDefault(); const i = say.querySelector('input'); this.say(i.value); i.value = ''; });
+    say.querySelector('input').addEventListener('keydown', (e) => e.stopPropagation());
+    this.chatLog = []; this.sayT = 0;
 
     net.on('status', () => this.refresh());
     net.on('room', () => this.refresh());
@@ -118,6 +133,7 @@ export class OnlineUI {
         else this.ui.toast(`${net.friend.name} joined your room`, 'good');
         this.refresh();
         break;
+      case 'lc': this._log(this._friendName || 'FRIEND', cleanChat(d.text), false); this.game.audio.sfx && this.game.audio.sfx('hitTick'); if (!this.ui.$('#m-online').classList.contains('on')) this.ui.toast(`${this._friendName}: ${cleanChat(d.text)}`); break;
       case 'lobby': if (net.isGuest) { this.hostCfg = d.cfg; this.mode = d.mode === 'versus' ? 'versus' : 'coop'; this.refresh(); } break;
       case 'start':
         if (!net.isGuest) break;
@@ -163,6 +179,8 @@ export class OnlineUI {
     else if (st === 'connected') { msg = `<i class="on-spin"></i> Connected to <b>${esc(name || 'the host')}</b>. Waiting for them to start the battle...`; cls = 'good'; }
     else if (st === 'error') { msg = esc(net.error); cls = 'bad'; }
     const s = $('.js-onstat'); s.innerHTML = msg; s.className = 'on-status js-onstat ' + cls;
+    $('.js-onchat').style.display = st === 'connected' ? '' : 'none';
+    this._renderSquad();
     if (this.ui.current === 'bsetup') this.bui.refreshSetup();      // also shows/unlocks the host's choices for a guest
     else this.refreshBar();
   }
@@ -191,6 +209,41 @@ export class OnlineUI {
     const guestWait = net.isGuest && net.connected;
     btn.classList.toggle('waiting', guestWait);
     btn.firstChild.textContent = guestWait ? 'WAITING FOR HOST' : net.isHost && net.connected ? 'FIGHT TOGETHER!' : 'FIGHT!';
+  }
+
+  // ---- lobby chat + squadmates ----------------------------------------------------
+  say(text) {
+    text = cleanChat(text);
+    if (!text || !this.net.connected) return;
+    const now = performance.now();
+    if (now - this.sayT < 700) return;
+    this.sayT = now;
+    this.net.send({ t: 'lc', text });
+    this._log('YOU', text, true);
+  }
+  _log(who, text, me) {
+    if (!text) return;
+    this.chatLog.push({ who, text, me }); if (this.chatLog.length > 8) this.chatLog.shift();
+    const el = this.ui.$('.js-onlog');
+    el.innerHTML = this.chatLog.map((m) => `<div class="${m.me ? 'me' : ''}"><b>${esc(m.who)}</b> ${esc(m.text)}</div>`).join('');
+    el.scrollTop = el.scrollHeight;
+  }
+  /** Remembers who you fly with: games and wins together build a squad bond. */
+  record(r, won) {
+    const name = r && r.online && r.online.friend; if (!name) return null;
+    const sq = this.game.save.data.meta.squad;
+    let e = sq.find((x) => x.name === name);
+    if (!e) { e = { name, games: 0, wins: 0, last: 0 }; sq.unshift(e); }
+    const before = bondOf(e.games);
+    e.games++; if (won && r.online.mode === 'coop') e.wins++; e.last = Date.now();
+    sq.sort((a, b) => b.last - a.last); sq.length = Math.min(sq.length, 8);
+    const after = bondOf(e.games);
+    return after !== before ? `${name} and you are now ${after}` : null;
+  }
+  _renderSquad() {
+    const el = this.ui.$('.js-onsquad'), sq = this.game.save.data.meta.squad || [];
+    if (!sq.length || this.net.connected) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="on-h">RECENT SQUADMATES</div>' + sq.slice(0, 4).map((e) => `<div class="on-mate"><b>${esc(e.name)}</b><span>${bondOf(e.games)}</span><small>${e.games} sorties · ${e.wins} co-op wins</small></div>`).join('') + '<p class="on-tip">Create a room and send them the code to fly again.</p>';
   }
 
   // ---- helpers -------------------------------------------------------------------

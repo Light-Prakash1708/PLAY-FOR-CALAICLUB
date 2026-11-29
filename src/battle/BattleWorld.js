@@ -18,6 +18,7 @@ import { CockpitView } from './CockpitView.js';
 import { screenGrade } from '../systems/Cinema.js';
 import { drawAirbase, drawCloudPunch, takeoffCurves } from '../systems/Takeoff.js';
 import { NetSync } from '../net/NetSync.js';
+import { Tactics } from './Tactics.js';
 import { BATTLE, MODES, SIZES, MAPS, DIFFICULTY, BOT_NAMES, BLUE_BOT_ART, RED_BOT_ART, RED_BOT_STATS, TEAMS } from './battleData.js';
 
 const MULTI = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'MULTI KILL', 'RAMPAGE'];
@@ -31,6 +32,7 @@ export class BattleWorld {
     this.bg = game.background;
     this.view = game.view;
     this.vfx = new VFXManager();
+    this.tactics = new Tactics(this);
     this.bullets = new ProjectileSystem();
     this.bullets.teamColors = TEAMS.map((t) => t.tracer);
     this.missiles = new MissileSystem();
@@ -83,6 +85,7 @@ export class BattleWorld {
     this.bg.setTheme(this.map.theme);
     this.sync = cfg.net ? new NetSync(this, cfg.net.net, cfg.net) : null;
     this._buildTeams(cfg);
+    this.tactics.reset();
     this.introZoom = 0.8;
     this.view3d = cfg.view === 'cockpit';
     // take-off: the player's squadron rolls down a runway and lifts off on "FIGHT!"
@@ -294,6 +297,11 @@ export class BattleWorld {
     const scoringTeam = killer ? killer.team : 1 - f.team;
     if (!this.over) this.score[scoringTeam]++;
     if (assist) assist.assists++;
+    // a teammate shot down the jet that was chasing a human pilot: "SAVED BY ..."
+    if (killer && (killer.human || killer.remote) && (!this.sync || this.sync.host)) {
+      const saved = this.fighters.find((h) => h !== killer && (h.human || h.remote) && h.team === killer.team && h.alive && h.lastHitBy === f && h.lastHitT < 2.5);
+      if (saved) { this.tactics.saved(killer, saved); if (this.sync) this.sync.net.send({ t: 'sv', s: this.fighters.indexOf(killer), v: this.fighters.indexOf(saved) }); }
+    }
     this.feed.push({ id: ++this.feedId, t: 4, killer: killer ? killer.tag : null, kt: killer ? killer.team : -1, victim: f.tag, vt: f.team, how: killer ? kind : 'zone', human: (killer && killer.human) || f.human });
     if (this.feed.length > 3) this.feed.shift();
 
@@ -464,6 +472,7 @@ export class BattleWorld {
     this.flares.update(dt, this);
     this._collisions();
     this._crates(dt);
+    this.tactics.update(dt);
     this.vfx.update(dt);
     this.bg.update(dt);
     for (let i = this.glows.length - 1; i >= 0; i--) { const g = this.glows[i]; g.life -= dt; if (g.life <= 0) this.glows.splice(i, 1); }
@@ -546,7 +555,7 @@ export class BattleWorld {
     this.game.radio.clear(); this.say(winner === focus ? 'b.win' : 'b.lose', 'high');
     this.bullets.pool.clear();
     for (const m of this.missiles.pool.active) this.missiles.fizzle(m, this);
-    this.result = { winner, score: [...this.score], title, mode: sv ? 'survival' : 'team', event: this.cfg.event || null, online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: sv ? svT : BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
+    this.result = { winner, score: [...this.score], title, mode: sv ? 'survival' : 'team', orders: this.tactics.myOrders, online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: sv ? svT : BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
       board: this.fighters.map((f) => ({ name: f.name, tag: f.tag, team: f.team, human: f.human, pi: f.pi, kills: f.kills, deaths: f.deaths, assists: f.assists, dmg: Math.round(f.dmgDealt), best: f.best })) };
   }
 
@@ -812,7 +821,7 @@ export class BattleWorld {
       f.render(ctx, q, this.time, f === me);
     }
     this.bullets.render(ctx);
-    if (pi === 0) this._renderLock(ctx, cam);
+    if (pi === 0) { this._renderLock(ctx, cam); this.tactics.render(ctx, cam); }
     this.vfx.render(ctx);
     this._glows(ctx);
     this._marks(ctx);
@@ -937,6 +946,7 @@ export class BattleWorld {
   /** Edge arrows: enemies (red), teammates (blue) and supply crates (gold). */
   _indicators(ctx, cam, vw, vh, pi) {
     if (this.phase === 'intro' || this.over) return;
+    this.tactics.renderEdge(ctx, cam, vw, vh);
     const z = cam.z, hw = vw / 2, hh = vh / 2, inset = 20;
     const top = hh * 0.22, bottom = vh - 24;
     const draw = (wx, wy, color, size, dot) => {

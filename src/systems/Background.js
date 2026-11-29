@@ -104,7 +104,7 @@ export class Background {
 
   /** Fast-moving specks above the action: sells the sense of speed. */
   renderFront(ctx, cam, vw, vh) {
-    const n = Math.round(this.specks.length * this.quality);
+    const n = Math.min(this.specks.length, Math.round(this.specks.length * this.quality));
     const stars = this.theme.stars;
     ctx.fillStyle = '#FFFFFF';
     for (let i = 0; i < n; i++) {

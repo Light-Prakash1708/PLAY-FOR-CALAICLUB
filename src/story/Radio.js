@@ -41,6 +41,21 @@ export class Radio {
     if (this.cur && item.p > this.cur.p) { this._stopVoice(); this.cur = null; this.queue.unshift(item); }
     else { this.queue.push(item); this.queue.sort((a, b) => b.p - a.p); if (this.queue.length > 3) this.queue.length = 3; }
   }
+  /** Queues a whole conversation in order (debriefs). */
+  scene(id) {
+    const lines = LINES[id]; if (!Array.isArray(lines)) return;
+    for (const l of lines) this.queue.push({ id, key: `${id}#${lines.indexOf(l)}`, who: l.who, text: l.text.replace(/\{name\}/g, this._name()), p: PRIO.normal - 0.01 * lines.indexOf(l), scene: true });
+  }
+  /** A free-form line (squad comms): `who` picks the voice/portrait, `label` the name shown. */
+  sayRaw(who, text, prio = 'low', label = '') {
+    if (!CAST[who]) return;
+    const now = performance.now() / 1000;
+    if (prio === 'low' && (this.cur || now - (this.rawAt || 0) < 1.2)) { if (this.cur && this.cur.raw) { /* replace stale chatter */ } else return; }
+    this.rawAt = now;
+    const item = { id: 'raw', key: 'raw', who, text: String(text).slice(0, 80), p: PRIO[prio], raw: true, label };
+    if (this.cur && this.cur.raw) { this._stopVoice(); this.cur = null; this.queue.unshift(item); return; }
+    this.queue.push(item); this.queue.sort((a, b) => b.p - a.p); if (this.queue.length > 3) this.queue.length = 3;
+  }
   _name() { return (this.game.save.data.battle && this.game.save.data.battle.name) || 'Ember'; }
 
   clear() { this.queue.length = 0; this._stopVoice(); this.cur = null; this.el.classList.remove('on'); }
@@ -67,7 +82,7 @@ export class Radio {
   _play(item) {
     const who = CAST[item.who];
     this.cur = item; item.t = 0; item.shown = -1;
-    item.dur = Math.max(2.4, item.text.length * 0.062 + 1);
+    item.dur = item.raw ? Math.max(1.4, item.text.length * 0.055 + 0.6) : Math.max(2.4, item.text.length * 0.062 + 1);
     this.el.style.setProperty('--c', who.color);
     if (this.figWho !== item.who) { this.fig.innerHTML = pilotSVG(item.who); this.figWho = item.who; }
     // a salute the first time each pilot comes on the radio (and for every mission-start call)
@@ -75,7 +90,7 @@ export class Radio {
     this.saluted.add(item.who);
     this.fig.classList.remove('salute'); void this.fig.offsetWidth;
     if (salute) this.fig.classList.add('salute');
-    this.nameEl.textContent = who.name; this.roleEl.textContent = who.role;
+    this.nameEl.textContent = item.label || who.name; this.roleEl.textContent = item.raw ? 'Squad comms' : who.role;
     this.el.classList.toggle('enemy', item.who === 'vex');
     this.textEl.textContent = '';
     this.el.classList.remove('on'); void this.el.offsetWidth; this.el.classList.add('on');

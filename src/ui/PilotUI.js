@@ -34,7 +34,7 @@ export class PilotUI {
   }
   render() {
     const g = this.game, d = g.save.data, P = g.rewards.pilot(), $ = (s) => this.ui.$(s);
-    $('.js-phlv').innerHTML = `<b>LEVEL ${P.level} · ${esc(P.rank)}</b><span class="xp"><i style="width:${Math.round(P.progress * 100)}%"></i></span><small>${ic('coin')} ${d.coins.toLocaleString()} · ${d.meta.medals} medals</small>`;
+    $('.js-phlv').innerHTML = `<b>LEVEL ${P.level} · ${esc(P.rank)}</b><span class="xp"><i style="width:${Math.round(P.progress * 100)}%"></i></span><small>${ic('coin')} ${d.coins.toLocaleString()}</small>`;
     for (const b of this.el.querySelectorAll('.ph-tabs button')) b.classList.toggle('on', b.dataset.id === this.tab);
     let h = '';
     if (this.tab === 'goals') {

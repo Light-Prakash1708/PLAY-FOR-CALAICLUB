@@ -28,5 +28,5 @@ const pwa = html
   .replace('<title>SKY STRIKE</title>', '<title>SKY STRIKE</title>\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="assets/icons/icon-192.png">')
   .replace('</body>', `<script>if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }</script>\n</body>`);
 writeFileSync('dist/app/index.html', pwa);
-for (const f of ['admin.html', 'manifest.webmanifest', 'sw.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/icon-maskable-512.png']) copyFileSync(f, 'dist/app/' + f);
+for (const f of ['manifest.webmanifest', 'sw.js', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/icon-maskable-512.png']) copyFileSync(f, 'dist/app/' + f);
 console.log('dist/app/ (installable web app)');

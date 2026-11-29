@@ -36,6 +36,11 @@ await Promise.all([H.page, G.page].map((p) => p.waitForFunction(() => { const n 
 const names = [await H.page.evaluate(() => window.__skyStrike.net.friend.name), await G.page.evaluate(() => window.__skyStrike.net.friend.name)];
 check('O3 both sides connected and know each other', names[0] === 'RAHUL' && names[1] === 'PRAKASH', names);
 
+// lobby chat both ways
+await G.page.fill('.js-onsay input', 'ready when you are'); await G.page.click('.js-onsay button', { force: true });
+await H.page.waitForTimeout(500);
+const lc = await H.page.textContent('.js-onlog');
+check('O3b lobby chat reaches the other player', /ready when you are/.test(lc), lc);
 // host picks versus + a map; guest sees it
 await H.page.click('[data-act=onmode][data-id=versus]', { force: true });
 await H.page.click('[data-act=online-close]', { force: true });
@@ -70,6 +75,14 @@ const owned = await H.page.evaluate(() => window.__skyStrike.battle.bullets.pool
 await G.page.keyboard.up('Space');
 check('O8 guest gunfire is simulated on the host', owned > 0, { owned });
 
+// battle comms: guest quick-chat + ping reach the host; typed chat too
+await G.page.keyboard.press('Digit5'); await G.page.waitForTimeout(400);
+await G.page.keyboard.press('Enter'); await G.page.keyboard.type('flank left'); await G.page.keyboard.press('Enter'); await G.page.waitForTimeout(500);
+const hc = await H.page.textContent('.js-comms');
+check('O8b battle quick chat and typed chat reach the friend', /Nice shot/.test(hc) && /flank left/.test(hc), hc);
+await G.page.keyboard.press('Digit3'); await G.page.waitForTimeout(500);
+const ho = await H.page.evaluate(() => { const w = window.__skyStrike.battle; return { mode: w.orders[1] && w.orders[1].mode, leader: w.orders[1] && w.fighters.indexOf(w.orders[1].leader) }; });
+check('O8c guest orders command their own AI wingmen on the host', ho.mode === 'form' && ho.leader === 1, ho);
 // a kill on the host shows up on the guest (feed + score)
 await H.page.evaluate(() => { const w = window.__skyStrike.battle; const v = w.fighters.find((f, i) => i > 1 && f.alive && f.team === 1); w.killFighter(v, w.fighters[0], 'bullet'); });
 await G.page.waitForTimeout(400);

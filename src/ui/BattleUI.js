@@ -8,6 +8,7 @@ import { primaryName, FIRE_MODES } from '../systems/Keybinds.js';
 import { makeInvite } from '../battle/Invite.js';
 import { OnlineUI } from './OnlineUI.js';
 import { copyText } from './copy.js';
+import { COMMS } from '../battle/Tactics.js';
 
 export class BattleUI {
   constructor(ui) {
@@ -22,7 +23,6 @@ export class BattleUI {
           <label class="bs-name"><span>PILOT</span><input class="js-name" maxlength="12" placeholder="Your call sign" autocomplete="off" spellcheck="false"></label>
           <div class="bs-plane js-plane"></div>
         </div>
-        <div class="bs-event js-bsev" style="display:none"></div>
         <div class="bs-label">MODE</div>
         <div class="bs-seg bs-size js-mode"><button data-act="bmode" data-id="team">TEAM BATTLE<small>Squad vs squad, 2½ min</small></button><button data-act="bmode" data-id="survival">SURVIVAL<small>Solo vs growing waves</small></button></div>
         <div class="bs-label">BATTLEGROUND</div>
@@ -51,7 +51,6 @@ export class BattleUI {
     ui.on('menu-back', () => { this.challenge = null; game.enterMenu(); });
     ui.on('bmap', (el) => { this.cfg.map = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bdiff', (el) => { this.cfg.difficulty = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
-    ui.on('evleave', () => { game.events.leave(); this.refreshSetup(); ui.menu.refresh(); ui.toast('Left the event'); });
     ui.on('bmode', (el) => { if (this.online.net.connected) { ui.toast('Survival is a solo mode. Leave the room to play it.'); return; } this.cfg.mode = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bsize', (el) => { this.cfg.size = +el.dataset.id; this._saveCfg(); this.refreshSetup(); });
     ui.on('bview', (el) => { this.cfg.view = el.dataset.id; this._saveCfg(); this.refreshSetup(); });
@@ -87,6 +86,11 @@ export class BattleUI {
       <button class="bt-viewbtn" data-act="bview3d" aria-label="Switch view"><b class="js-vlabel">3D</b></button>
       <canvas class="bt-map js-map" width="160" height="160"></canvas>
       <div class="bt-feed js-feed"></div>
+      <div class="bt-comms js-comms" aria-live="polite"></div>
+      <div class="bt-order js-order"></div>
+      <button class="bt-commsbtn js-commsbtn" data-act="bcomms" aria-label="Squad comms">COMMS</button>
+      <div class="bt-wheel js-wheel">${COMMS.map((c) => `<button data-act="bcomm" data-id="${c.id}" class="${c.order ? 'ord' : ''}"><i>${c.key}</i>${c.label}</button>`).join('')}<button data-act="bchatopen" class="chatb js-chatb"><i>↵</i>TYPE A MESSAGE</button></div>
+      <form class="bt-chat js-chat"><input maxlength="60" placeholder="Message your squad (Enter to send, Esc to cancel)" aria-label="Chat message" autocomplete="off"></form>
       <div class="bt-panel js-panel">
         <div class="bp-name js-pn">YOU</div>
         <div class="bp-row">${ic('heart')}<div class="bp-bar hp"><i class="js-hp"></i></div></div>
@@ -188,7 +192,6 @@ export class BattleUI {
     this.ui.show('bsetup');
   }
   refreshSetup() {
-    { const ev = this.game.events.current; if (ev) { if (ev.m) this.cfg.map = ev.m; if (ev.z) this.cfg.size = ev.z; if (ev.d) this.cfg.difficulty = ev.d; } }
     if (this.online) { this.online.pushLobby(); this.online.refreshBar(); }
     const s = this.setup, g = this.game, touch = this._touch();
     // a guest in a friend's room sees (and fights on) the host's choices
@@ -198,17 +201,11 @@ export class BattleUI {
     for (const b of s.querySelectorAll('.bs-map')) b.classList.toggle('on', b.dataset.id === cfg.map);
     for (const b of s.querySelectorAll('.js-diff button')) b.classList.toggle('on', b.dataset.id === cfg.difficulty);
     for (const b of s.querySelectorAll('.js-size button')) b.classList.toggle('on', +b.dataset.id === +cfg.size);
-    const ev = this.game.events.current, mode = ev ? ev.mode : (cfg.mode || 'team');
+    const mode = cfg.mode || 'team';
     for (const b of s.querySelectorAll('.js-mode button')) b.classList.toggle('on', b.dataset.id === mode);
     const solo = mode === 'survival';
     s.querySelector('.js-gosub').textContent = `${solo ? 'SURVIVAL' : `${cfg.size}v${cfg.size}`} · ${MAPS[cfg.map].name} · ${DIFFICULTY[cfg.difficulty].name}`;
     s.querySelector('.js-size').style.display = s.querySelector('.js-sizel').style.display = solo ? 'none' : '';
-    const evb = s.querySelector('.js-bsev');
-    if (ev) {
-      evb.style.display = '';
-      evb.style.setProperty('--ev', ev.c);
-      evb.innerHTML = `${ev.l ? `<img src="${ev.l}" alt="" referrerpolicy="no-referrer">` : ''}<span><b>${esc(ev.n)}</b>${ev.s ? ` · presented by ${esc(ev.s)}` : ''}<small>${esc(ev.r || 'Event rules apply')}</small></span><button class="link" data-act="evleave">leave event</button>`;
-    } else evb.style.display = 'none';
     for (const b of s.querySelectorAll('.js-view button')) b.classList.toggle('on', b.dataset.id === cfg.view);
     s.querySelector('.js-kt').textContent = solo ? '∞' : SIZES[cfg.size].killTarget;
     s.querySelector('.js-kt').nextElementSibling.textContent = solo ? 'waves' : 'kills to win';
@@ -278,7 +275,7 @@ export class BattleUI {
     n.fmode.textContent = FIRE_MODES[s.fireMode].name;
     this.p.fire.classList.toggle('automode', s.fireMode === 'auto');
     const k = s.keys;
-    n.keys.innerHTML = ['fire', 'missile', 'shield', 'boost', 'flare', 'view'].map((a) => `<span><kbd>${primaryName(k, a)}</kbd>${{ fire: 'FIRE', missile: 'MISSILE', shield: 'SHIELD', boost: 'BOOST', flare: 'FLARES', view: 'COCKPIT' }[a]}</span>`).join('');
+    n.keys.innerHTML = ['fire', 'missile', 'shield', 'boost', 'flare', 'view'].map((a) => `<span><kbd>${primaryName(k, a)}</kbd>${{ fire: 'FIRE', missile: 'MISSILE', shield: 'SHIELD', boost: 'BOOST', flare: 'FLARES', view: 'COCKPIT' }[a]}</span>`).join('') + '<span><kbd>1-4</kbd>ORDERS</span><span><kbd>5-8</kbd>CHAT</span><span><kbd>G</kbd>PING</span>';
     n.help.innerHTML = world.touch
       ? 'DRAG ON THE LEFT TO STEER<br>' + (s.fireMode === 'auto' ? 'Guns fire when an enemy is lined up' : 'Hold FIRE to shoot') + ' · stay inside the zone'
       : `${primaryName(k, 'up')} ${primaryName(k, 'left')} ${primaryName(k, 'down')} ${primaryName(k, 'right')} to steer · ${primaryName(k, 'shield')} shield · ${primaryName(k, 'missile')} missile<br>Stay inside the shrinking zone`;
@@ -291,7 +288,34 @@ export class BattleUI {
   }
   _set(key, val, fn) { if (this.c[key] !== val) { this.c[key] = val; fn(val); } }
 
+  /** Squad comms: keys 1-8 + G, the COMMS button (touch) and Enter for typed chat when online. */
+  _initComms() {
+    const g = this.game, ui = this.ui, root = ui.$('#s-battle') || document;
+    const wheel = ui.$('.js-wheel'), chat = ui.$('.js-chat'), inp = chat.querySelector('input');
+    const live = () => g.mode === 'battle' && g.battle.running && !g.battle.over && g.battle.phase === 'play' && g.battle.humans[0] && g.battle.humans[0].alive;
+    const issue = (id) => { if (live()) g.battle.tactics.issue(g.battle.humans[0], id); wheel.classList.remove('on'); };
+    ui.on('bcomms', () => { if (live()) { wheel.classList.toggle('on'); ui.$('.js-chatb').style.display = g.net && g.net.connected ? '' : 'none'; } });
+    ui.on('bcomm', (el) => issue(el.dataset.id));
+    const openChat = () => { if (!live() || !(g.net && g.net.connected)) return; wheel.classList.remove('on'); chat.classList.add('on'); g.battle.input.reset(); g.battle.input.setEnabled(false); inp.value = ''; inp.focus(); };
+    const closeChat = () => { chat.classList.remove('on'); inp.blur(); if (live()) { g.battle.input.reset(); g.battle.input.setEnabled(true); } };
+    ui.on('bchatopen', openChat);
+    chat.addEventListener('submit', (e) => { e.preventDefault(); if (live() && inp.value.trim()) g.battle.tactics.chat(g.battle.humans[0], inp.value); closeChat(); });
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeChat(); } });
+    inp.addEventListener('blur', () => setTimeout(() => { if (chat.classList.contains('on') && document.activeElement !== inp) closeChat(); }, 100));
+    window.addEventListener('keydown', (e) => {
+      if (!live() || e.repeat || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
+      if (e.code === 'Enter') { e.preventDefault(); openChat(); return; }
+      const c = COMMS.find((x) => (x.key === 'G' ? e.code === 'KeyG' : e.code === 'Digit' + x.key || e.code === 'Numpad' + x.key));
+      if (c) { e.preventDefault(); issue(c.id); }
+    });
+    this.commsReady = true;
+  }
+
   update(w, dt) {
+    if (!this.commsReady) this._initComms();
+    w.tactics.el = this.n.comms || (this.n.comms = this.ui.$('.js-comms'));
+    const ord = w.tactics.activeOrder(), oe = this.n.order || (this.n.order = this.ui.$('.js-order'));
+    if (oe._t !== ord) { oe._t = ord; oe.textContent = ord ? `ORDER: ${ord}` : ''; oe.classList.toggle('on', !!ord); }
     const n = this.n, p = this.p, h = w.humans[0];
     this._set('s0', w.score[0], (v) => { n.s0.textContent = v; n.bar0.style.width = Math.min(100, (v / w.mode.killTarget) * 100) + '%'; this._bump(n.s0); });
     this._set('s1', w.score[1], (v) => { n.s1.textContent = v; n.bar1.style.width = Math.min(100, (v / w.mode.killTarget) * 100) + '%'; this._bump(n.s1); });

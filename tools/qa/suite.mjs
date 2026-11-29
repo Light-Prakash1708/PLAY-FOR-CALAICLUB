@@ -175,7 +175,7 @@ const allErrs = [];
   });
   const A = rw.a.res, B = rw.b.res;
   check(16, 'victory and game-over screens', rw.a.state === 'complete' && rw.a.screen === 'victory' && rw.c.state === 'gameover' && rw.c.screen === 'gameover' && rw.c.res.won === false, `win->${rw.a.screen}, death->${rw.c.screen}`);
-  check(12, 'coins and stars awarded correctly, no duplicate rewards', A.levelReward === 100 && A.firstClear && rw.a.after - rw.a.before === A.total && A.total === A.missionCoins + A.levelReward + A.flawless + A.starBonus && rw.rec.stars === A.stars && rw.dupAfter === rw.dupBefore && B.levelReward === 35 && !B.firstClear && B.starBonus === 0 && rw.c.res.total === 20,
+  check(12, 'coins and stars awarded correctly, no duplicate rewards', A.levelReward === 100 && A.firstClear && rw.a.after - rw.a.before === A.total + (A.earned || []).reduce((t, e) => t + e.reward, 0) && A.total === A.missionCoins + A.levelReward + A.flawless + A.starBonus && rw.rec.stars === A.stars && rw.dupAfter === rw.dupBefore && B.levelReward === 35 && !B.firstClear && B.starBonus === 0 && rw.c.res.total === 20,
     `first clear +${A.total} (reward ${A.levelReward}, combat ${A.missionCoins}, flawless ${A.flawless}, stars ${A.starBonus}), ${A.stars} stars; repeat triggers paid ${rw.dupAfter - rw.dupBefore}; replay reward ${B.levelReward}; defeat keeps ${rw.c.res.total}/40`);
   await page.waitForTimeout(300);
   await page.click('#s-gameover [data-act=restart]'); await page.waitForTimeout(400);
@@ -229,7 +229,7 @@ const allErrs = [];
   for (const bad of ['{not json', '[]', '{"v":1,"coins":"lots","unlockedLevel":99,"selected":"ufo","aircraft":{"ravager":{"owned":true,"up":{"engine":77}}},"settings":{"quality":"ultra","music":9}}']) {
     await page.evaluate((b) => localStorage.setItem('skystrike.save', b), bad);
     await page.reload(); await page.waitForSelector('#s-loading.ready'); await page.click('[data-act=start]', { force: true }); await page.waitForTimeout(300);
-    corrupt.push(await G(page, () => { const d = window.__skyStrike.save.data; return d.coins === 0 && d.unlockedLevel >= 1 && d.unlockedLevel <= 15 && d.selected === 'ember' && d.aircraft.ember.owned && d.settings.music <= 1 && ['low', 'medium', 'high'].includes(d.settings.quality) && (!d.aircraft.ravager || d.aircraft.ravager.up.engine <= 5) && window.__skyStrike.state.current === 'menu'; }));
+    corrupt.push(await G(page, () => { const d = window.__skyStrike.save.data; return d.coins === 0 && d.unlockedLevel >= 1 && d.unlockedLevel <= 15 && d.selected === 'ember' && d.aircraft.ember.owned && d.settings.music <= 1 && ['low', 'medium', 'high', 'ultra'].includes(d.settings.quality) && (!d.aircraft.ravager || d.aircraft.ravager.up.engine <= 5) && window.__skyStrike.state.current === 'menu'; }));
   }
   check(13, 'progress saves across refresh; corrupted saves handled', before === afterReload && shownCoins === '1,234' && corrupt.every(Boolean), `identical after reload=${before === afterReload}, corrupted cases recovered=${corrupt.join('/')}`);
 
