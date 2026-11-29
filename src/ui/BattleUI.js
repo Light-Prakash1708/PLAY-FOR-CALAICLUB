@@ -36,6 +36,8 @@ export class BattleUI {
         <div class="bs-seg js-diff">${Object.entries(DIFFICULTY).map(([id, d]) => `<button data-act="bdiff" data-id="${id}">${d.name}</button>`).join('')}</div>
         <div class="bs-label">VIEW</div>
         <div class="bs-seg bs-size js-view"><button data-act="bview" data-id="chase">CHASE CAM<small>Behind your jet, cinematic</small></button><button data-act="bview" data-id="top">TACTICAL<small>North-up, see the whole fight</small></button></div>
+        <div class="bs-label">FIRING</div>
+        <div class="bs-seg bs-size js-fire"><button data-act="bfire" data-id="auto">AUTO<small>Guns shoot when lined up</small></button><button data-act="bfire" data-id="hold">MANUAL<small>Hold FIRE to shoot</small></button></div>
         <div class="bs-rules card">
           <div><b>${formatTime(BATTLE.ROUND_TIME)}</b><span>round</span></div>
           <div><b class="js-kt">14</b><span>kills to win</span></div>
@@ -92,6 +94,7 @@ export class BattleUI {
       <div class="bt-order js-order"></div>
       <button class="bt-commsbtn js-commsbtn" data-act="bcomms" aria-label="Squad comms">COMMS</button>
       <button class="bt-micbtn js-mic" data-act="bmic" aria-label="Voice commands"><i></i><span>VOICE</span></button>
+      <button class="bt-firebtn js-fmbtn" data-act="bfiremode" aria-label="Switch fire mode"><i></i><span class="js-fmtxt">AUTO FIRE</span></button>
       <div class="bt-heard js-heard"></div>
       <div class="bt-wheel js-wheel">${COMMS.map((c) => `<button data-act="bcomm" data-id="${c.id}" class="${c.order ? 'ord' : ''}"><i>${c.key}</i>${c.label}</button>`).join('')}<button data-act="bchatopen" class="chatb js-chatb"><i>↵</i>TYPE A MESSAGE</button></div>
       <form class="bt-chat js-chat"><input maxlength="60" placeholder="Message your squad (Enter to send, Esc to cancel)" aria-label="Chat message" autocomplete="off"></form>
@@ -132,6 +135,9 @@ export class BattleUI {
       fire: this.p.fire, missile: this.p.missile, boost: this.p.boost, flare: this.p.flare, shield: this.p.shield });
     ui.on('bpause', () => game.pause());
     ui.on('bview3d', () => { if (game.battle.running && !game.battle.over) game.battle.toggleView(); });
+    // one tap switches between auto fire (guns shoot when a target is lined up) and manual (hold to fire)
+    ui.on('bfiremode', () => this.cycleFireMode());
+    ui.on('bfire', (el) => { this.cfgFire(el.dataset.id); });
 
     // ---------- pause ----------
     ui.addScreen('bpause', `<div class="panel card"><div class="kicker js-bpk">TEAM BATTLE</div><h3 class="res-title" style="color:var(--ink)">PAUSED</h3>
@@ -216,11 +222,12 @@ export class BattleUI {
     s.querySelector('.js-gosub').textContent = `${solo ? 'SURVIVAL' : `${cfg.size}v${cfg.size}`} · ${MAPS[cfg.map].name} · ${DIFFICULTY[cfg.difficulty].name}`;
     s.querySelector('.js-size').style.display = s.querySelector('.js-sizel').style.display = solo ? 'none' : '';
     for (const b of s.querySelectorAll('.js-view button')) b.classList.toggle('on', b.dataset.id === cfg.view);
+    this._fireUI();
     s.querySelector('.js-kt').textContent = solo ? '∞' : SIZES[cfg.size].killTarget;
     s.querySelector('.js-kt').nextElementSibling.textContent = solo ? 'waves' : 'kills to win';
     s.querySelector('.js-kt').parentElement.previousElementSibling.firstChild.textContent = solo ? '10:00' : formatTime(BATTLE.ROUND_TIME);
     s.querySelector('.js-sq').textContent = solo ? 'SOLO' : `${cfg.size}v${cfg.size}`;
-    s.querySelector('.js-sqs').textContent = solo ? 'one life' : `you + ${cfg.size - 1} wingm${cfg.size === 2 ? 'an' : 'en'}`;
+    s.querySelector('.js-sqs').textContent = solo ? '3 lives' : `you + ${cfg.size - 1} wingm${cfg.size === 2 ? 'an' : 'en'}`;
     s.querySelector('.js-name').value = g.save.data.battle.name || '';
     const keys = g.save.data.settings.keys, fm = FIRE_MODES[g.save.data.settings.fireMode];
     s.querySelector('.js-help').innerHTML = touch
@@ -290,18 +297,53 @@ export class BattleUI {
     n.count.className = 'bt-count js-count';
     n.down.classList.remove('on');
     n.call.className = 'bt-call js-call';
-    n.ctl.style.display = world.touch ? '' : 'none';
+    // on-screen controls on every device (like the campaign): touch, mouse and pen all work
+    n.ctl.style.display = '';
     n.keys.style.display = world.touch ? 'none' : '';
+    const solo = !!world.surv;
+    const tip = this.hud.querySelector('.joy-tip'); if (tip) tip.textContent = world.touch ? 'DRAG TO STEER' : 'DRAG HERE OR USE ' + primaryName(s.keys, 'up') + primaryName(s.keys, 'left') + primaryName(s.keys, 'down') + primaryName(s.keys, 'right');
+    this.hud.classList.toggle('solo', solo);
+    this._fireUI();
     this.p.name.textContent = this.game.save.data.battle.name || 'YOU';
     n.fmode.textContent = FIRE_MODES[s.fireMode].name;
     this.p.fire.classList.toggle('automode', s.fireMode === 'auto');
     const k = s.keys;
-    n.keys.innerHTML = ['fire', 'missile', 'shield', 'boost', 'flare', 'view'].map((a) => `<span><kbd>${primaryName(k, a)}</kbd>${{ fire: 'FIRE', missile: 'MISSILE', shield: 'SHIELD', boost: 'BOOST', flare: 'FLARES', view: 'VIEW' }[a]}</span>`).join('') + '<span><kbd>1-4</kbd>ORDERS</span><span><kbd>5-8</kbd>CHAT</span><span><kbd>G</kbd>PING</span>';
+    // keyboard: the buttons carry their own key, so the strip only shows steering and the extras
+    const keyOf = { missile: 'missile', shieldb: 'shield', boost: 'boost', flare: 'flare', fire: 'fire' };
+    for (const b of this.hud.querySelectorAll('.bt-acts .act')) {
+      const a = Object.keys(keyOf).find((c) => b.classList.contains(c));
+      let kb = b.querySelector('.kb'); if (!kb) { kb = document.createElement('span'); kb.className = 'kb'; b.appendChild(kb); }
+      kb.textContent = a ? primaryName(k, keyOf[a]) : '';
+    }
+    n.keys.innerHTML = `<span><kbd>${primaryName(k, 'up')}${primaryName(k, 'left')}${primaryName(k, 'down')}${primaryName(k, 'right')}</kbd>STEER</span><span><kbd>${primaryName(k, 'view')}</kbd>VIEW</span>`
+      + (solo ? '' : '<span><kbd>1-4</kbd>ORDERS</span><span><kbd>5-8</kbd>CHAT</span><span><kbd>G</kbd>PING</span>') + '<span><kbd>T</kbd>FIRE MODE</span>';
     n.help.innerHTML = world.touch
       ? 'DRAG ON THE LEFT TO STEER<br>' + (s.fireMode === 'auto' ? 'Guns fire when an enemy is lined up' : 'Hold FIRE to shoot') + ' · stay inside the zone'
       : `${primaryName(k, 'up')} ${primaryName(k, 'left')} ${primaryName(k, 'down')} ${primaryName(k, 'right')} to steer · ${primaryName(k, 'shield')} shield · ${primaryName(k, 'missile')} missile<br>Stay inside the shrinking zone`;
     this.mapSize = 0;
     this.update(world, 0);
+  }
+  /** Auto fire <-> manual (hold). Saved, and applied to the running battle at once. */
+  cycleFireMode() {
+    const s = this.game.save.data.settings;
+    this.cfgFire(s.fireMode === 'auto' ? 'hold' : 'auto');
+    const auto = s.fireMode === 'auto';
+    this.hint(auto ? 'AUTO FIRE: guns shoot when an enemy is lined up' : 'MANUAL FIRE: hold FIRE to shoot', 2.2);
+    this.game.audio.sfx(auto ? 'c_form' : 'c_cover');
+  }
+  cfgFire(mode) {
+    if (!FIRE_MODES[mode]) return;
+    const s = this.game.save.data.settings;
+    s.fireMode = mode; this.game.save.save();
+    if (this.game.battle) { this.game.battle.input.fireMode = mode; this.game.battle.input.toggled = false; }
+    this._fireUI();
+  }
+  _fireUI() {
+    const s = this.game.save.data.settings, auto = s.fireMode === 'auto';
+    if (this.n && this.n.fmode) this.n.fmode.textContent = FIRE_MODES[s.fireMode].name;
+    if (this.p && this.p.fire) this.p.fire.classList.toggle('automode', auto);
+    const b = this.ui.$('.js-fmbtn'); if (b) { b.classList.toggle('on', auto); b.querySelector('.js-fmtxt').textContent = auto ? 'AUTO FIRE' : 'MANUAL FIRE'; }
+    if (this.setup) for (const x of this.setup.querySelectorAll('.js-fire button')) x.classList.toggle('on', x.dataset.id === (auto ? 'auto' : 'hold'));
   }
   showControls(on) {
     this.hud.classList.toggle('intro', false);
@@ -339,6 +381,9 @@ export class BattleUI {
     window.addEventListener('keydown', (e) => {
       if (!live() || e.repeat || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
       if (e.code === 'Enter') { e.preventDefault(); openChat(); return; }
+      const bound = Object.values(g.save.data.settings.keys).some((v) => v.includes(e.code));
+      if (e.code === 'KeyT' && !bound) { e.preventDefault(); this.cycleFireMode(); return; }
+      if (g.battle.surv) return;                                    // survival: no squad to talk to
       if (e.code === 'KeyM' && this.voice.supported) { e.preventDefault(); this.voice.toggle(); return; }
       const c = COMMS.find((x) => (x.key === 'G' ? e.code === 'KeyG' : e.code === 'Digit' + x.key || e.code === 'Numpad' + x.key));
       if (c) { e.preventDefault(); issue(c.id); }

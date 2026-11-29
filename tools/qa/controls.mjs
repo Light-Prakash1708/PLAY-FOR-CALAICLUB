@@ -1,0 +1,30 @@
+// Battle controls: on-screen buttons on every device (incl. survival on desktop), fire-mode switching, chase cam keeps up.
+import { open } from './lib.mjs';
+const { browser, page, errs } = await open({ viewport: { width: 1280, height: 720 } });
+const out = [];
+const check = (n, ok, d) => { out.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}  ${JSON.stringify(d)}`); };
+await page.click('[data-act=battle]', { force: true }); await page.waitForTimeout(300);
+await page.click('[data-act=bfire][data-id=hold]', { force: true }); await page.waitForTimeout(100);
+const s1 = await page.evaluate(() => ({ fm: window.__skyStrike.save.data.settings.fireMode, on: document.querySelector('.js-fire button.on').dataset.id }));
+check('C1 setup FIRING row switches to manual', s1.fm === 'hold' && s1.on === 'hold', s1);
+await page.click('[data-act=bmode][data-id=survival]', { force: true });
+await page.click('[data-act=bview][data-id=chase]', { force: true });
+await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(6500);
+const c2 = await page.evaluate(() => { const v = (s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null && getComputedStyle(e).display !== 'none'; };
+  return { fire: v('#s-battle .js-bfire'), missile: v('#s-battle .js-bmissile'), stick: v('#s-battle .js-bzone'), fmbtn: v('#s-battle .js-fmbtn'), comms: v('#s-battle .js-commsbtn'), key: document.querySelector('#s-battle .js-bmissile .kb').textContent }; });
+check('C2 survival on desktop shows stick + buttons with keys, fire toggle, no squad comms', c2.fire && c2.missile && c2.stick && c2.fmbtn && !c2.comms && c2.key.length > 0, c2);
+await page.keyboard.press('KeyT'); await page.waitForTimeout(150);
+const c3 = await page.evaluate(() => ({ fm: window.__skyStrike.save.data.settings.fireMode, live: window.__skyStrike.battle.input.fireMode, txt: document.querySelector('.js-fmtxt').textContent }));
+check('C3 T switches to auto fire in the running battle', c3.fm === 'auto' && c3.live === 'auto' && c3.txt === 'AUTO FIRE', c3);
+await page.click('.js-fmbtn', { force: true }); await page.waitForTimeout(150);
+const c4 = await page.evaluate(() => ({ live: window.__skyStrike.battle.input.fireMode, txt: document.querySelector('.js-fmtxt').textContent }));
+check('C4 the HUD button switches back to manual', c4.live === 'hold' && c4.txt === 'MANUAL FIRE', c4);
+// chase cam keeps pace in a long turn (no big lag behind the nose)
+await page.evaluate(() => { window.__skyStrike.battle.humans[0].damage = () => false; });
+await page.keyboard.down('KeyD'); await page.waitForTimeout(1800);
+const c5 = await page.evaluate(() => { const w = window.__skyStrike.battle, me = w.humans[0], T = Math.PI * 2; let e = (-me.a - Math.PI / 2 - w.cams[0].rot) % T; if (e > Math.PI) e -= T; if (e < -Math.PI) e += T; return { lag: +e.toFixed(2), tr: +w.cams[0].tr.toFixed(2) }; });
+await page.keyboard.up('KeyD');
+check('C5 chase cam stays within a small lean of the nose while turning hard', Math.abs(c5.lag) < 0.35 && Math.abs(c5.tr) > 0.5, c5);
+check('C6 no console errors', errs.length === 0, errs);
+console.log(`${out.filter(Boolean).length}/${out.length} controls checks passed`);
+await browser.close();

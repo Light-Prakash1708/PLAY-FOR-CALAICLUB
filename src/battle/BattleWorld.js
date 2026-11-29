@@ -373,7 +373,7 @@ export class BattleWorld {
       this.introT -= realDt;
       const n = Math.ceil(this.introT - 0.6);
       if (n !== this.lastCount && n >= 1 && n <= 3) { this.lastCount = n; hud.countdown(String(n)); this.realAudio.sfx('countdown'); }
-      if (this.introT <= 0.6 && this.lastCount !== 0) { this.lastCount = 0; hud.countdown('FIGHT!'); this.realAudio.sfx('fight'); this.input.setEnabled(true); this.say('b.start', 'high'); this.tauntT = 9; }
+      if (this.introT <= 0.6 && this.lastCount !== 0) { this.lastCount = 0; hud.countdown('FIGHT!'); this.realAudio.sfx('fight'); this.input.setEnabled(true); if (!this.surv) this.say('b.start', 'high'); this.tauntT = 9; }
       if (this.introT <= 0) {
         this.phase = 'play'; hud.showControls(true);
         for (const f of this.fighters) { f.lift = 1; f.boostT = 0; f.sx0 = undefined; }
@@ -413,7 +413,7 @@ export class BattleWorld {
         if (this.suddenT <= 0) this._end(-1);
       } else {
         this.roundT -= dt;
-        if (this.roundT <= 30 && !this._final30) { this._final30 = true; hud.banner('FINAL 30 SECONDS', 'The zone is closing', 2, true); this.realAudio.playMusic('boss'); this.say('b.final', 'high'); }
+        if (this.roundT <= 30 && !this._final30) { this._final30 = true; hud.banner('FINAL 30 SECONDS', this.surv ? 'Hold on, extraction is coming' : 'The zone is closing', 2, true); this.realAudio.playMusic('boss'); this.say('b.final', 'high'); }
         if (this.tauntT > 0 && (this.tauntT -= dt) <= 0) this.say('b.taunt', 'low');
         if (this.roundT <= 0) {
           this.roundT = 0;
@@ -786,8 +786,19 @@ export class BattleWorld {
       const cam = this.cams[i], p = this._focusOf(this.humans[i]);
       // look further ahead the faster you fly, so you see what you're heading into
       const chase = i === 0 && this.chase && !this.split;
-      const ahead = (chase ? 150 : 70) + clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6) * (chase ? 70 : 50);
+      // how hard the jet is turning (rad/s, smoothed): drives the chase cam's lean, look-into-turn and pull-back
+      const tr0 = cam.pa === undefined || dt <= 0 ? 0 : angDiff(cam.pa, p.a) / dt;
+      cam.pa = p.a; cam.tr = (cam.tr || 0) + (clamp(tr0, -4, 4) - (cam.tr || 0)) * Math.min(1, dt * 5);
+      const sp = clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6);
+      // chase: the jet sits in the lower part of the screen (a bit higher on tall phones, clear of the thumbs)
+      const tall = this.view.h > this.view.w;
+      const ahead = chase ? (tall ? 100 : 115) + sp * 55 : 70 + sp * 50;
       let tx = p.x + Math.cos(p.a) * ahead, ty = p.y + Math.sin(p.a) * ahead;
+      if (chase) {
+        // look into the turn: the camera drifts toward the side you're turning to
+        const side = clamp(cam.tr, -2.2, 2.2) * 24;
+        tx += Math.cos(p.a + Math.PI / 2) * side; ty += Math.sin(p.a + Math.PI / 2) * side;
+      }
       if (i === 0 && this.killCam) {
         const kc = this.killCam, w8 = Math.min(1, kc.t / 0.25) * 0.42;
         tx += (kc.x - tx) * w8; ty += (kc.y - ty) * w8;
@@ -798,14 +809,24 @@ export class BattleWorld {
       let z = (this.split ? 0.86 : 1) - (p.boosting ? 0.09 : 0) - clamp((p.speed - p.stats.speed) / p.stats.speed, 0, 0.5) * 0.08;
       z = z * this.introZoom * (1 + 0.12 * lz) + this.zPunch;
       if (this.over) z *= 1 + Math.min(0.15, this.endT * 0.05);
-      if (chase) z *= 1.12;
-      cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+      // chase: closer in, pulling back in hard turns and at speed so you keep sight of the fight
+      if (chase) z *= 1.16 - Math.min(0.1, Math.abs(cam.tr) * 0.035) - sp * 0.03;
+      const kk = chase ? Math.min(1, dt * 6) : k;
+      cam.x += (tx - cam.x) * kk; cam.y += (ty - cam.y) * kk;
       cam.z += (z - cam.z) * Math.min(1, dt * 3);
       // chase cam swings round behind the jet with a little lag, which reads as weight and speed
-      const rt = chase && p.alive !== false ? -p.a - Math.PI / 2 : 0;
-      cam.rot = (cam.rot || 0) + angDiff(cam.rot || 0, rt) * Math.min(1, dt * (chase ? 3.2 : 4));
+      // a critically damped spring: smooth, no wobble, and it settles exactly behind the jet. In a turn the
+      // camera trails slightly, so the nose visibly leans into the turn like a banking shot.
+      const lean = clamp(cam.tr * 0.09, -0.22, 0.22);
+      const rt = chase && p.alive !== false ? -p.a - Math.PI / 2 + lean : 0;
+      const stiff = chase ? 34 : 60, damp = 2 * Math.sqrt(stiff);
+      // feed-forward the turn rate so the camera keeps pace in long turns instead of falling further behind
+      const rtv = chase ? -cam.tr : 0;
+      cam.rv = (cam.rv || 0) + (angDiff(cam.rot || 0, rt) * stiff - ((cam.rv || 0) - rtv) * damp) * Math.min(dt, 0.05);
+      cam.rot = (cam.rot || 0) + cam.rv * Math.min(dt, 0.05);
+      if (Math.abs(angDiff(cam.rot, rt)) > 2.6) { cam.rot = rt; cam.rv = 0; }   // after a respawn: cut, don't spin
       cam.rot = ((cam.rot + Math.PI) % TAU + TAU) % TAU - Math.PI;
-      if (!chase && Math.abs(cam.rot) < 0.002) cam.rot = 0;
+      if (!chase && Math.abs(cam.rot) < 0.002) { cam.rot = 0; cam.rv = 0; }
     }
     const lbT = this.phase === 'intro' || this.over ? 1 : (!this.split && !this.humans[0].alive) ? 0.45 : this.slowT > 0 ? 0.3 : 0;
     this.lb += (lbT - this.lb) * Math.min(1, dt * 4);
@@ -889,9 +910,21 @@ export class BattleWorld {
     ctx.restore();
     this.bg.renderFront(ctx, cam, w, h);
     this._wisps(ctx, cam, w, h);
-    if (rot) ctx.restore();
+    if (rot) { ctx.restore(); this._chaseAtmos(ctx, vw, vh); }
     this._indicators(ctx, cam, vw, vh, pi);
     this._screenFx(ctx, cam, vw, vh, pi);
+  }
+  /** Chase cam depth: haze toward the top of the screen (far ahead) and a darker foreground, faking perspective. */
+  _chaseAtmos(ctx, w, h) {
+    const key = w + 'x' + h + this.map.id;
+    if (this._atmKey !== key) {
+      const haze = this.map.haze || (this.bg.theme.dark ? '40,30,60' : '225,236,255');
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, `rgba(${haze},${this.bg.theme.dark ? 0.45 : 0.38})`); g.addColorStop(0.3, `rgba(${haze},0.08)`);
+      g.addColorStop(0.42, `rgba(${haze},0)`); g.addColorStop(0.8, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(8,8,18,0.28)');
+      this._atm = g; this._atmKey = key;
+    }
+    ctx.fillStyle = this._atm; ctx.fillRect(0, 0, w, h);
   }
   /** World point -> screen offset from the view centre (handles the chase-cam rotation). */
   _toScreen(cam, wx, wy) {

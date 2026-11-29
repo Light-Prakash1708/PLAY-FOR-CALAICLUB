@@ -956,3 +956,15 @@ button.profile { border: 0; font: inherit; color: inherit; cursor: pointer; posi
 /* chase cam: soft dark edges top and bottom, like a film frame */
 #s-battle.chase::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(6,8,16,0.35), rgba(6,8,16,0) 14%, rgba(6,8,16,0) 86%, rgba(6,8,16,0.3)); z-index: 0; }
 @media (prefers-reduced-motion: reduce) { #s-bresult .bres, #s-bresult .res-title, .bres-me div { animation: none; } }
+/* fire-mode toggle (top-right column, under COMMS / VOICE) */
+.bt-firebtn { position: absolute; right: calc(var(--sar, 0px) + .6em); top: calc(var(--sat, 0px) + 15.8em); display: flex; align-items: center; gap: .35em; font: 400 .8em "Bebas Neue", Impact, sans-serif; letter-spacing: .06em; color: #fff; background: rgba(10,22,32,.62); border: .12em solid rgba(255,255,255,.35); border-radius: .6em; padding: .35em .7em; z-index: 7; cursor: pointer; pointer-events: auto; }
+.bt-firebtn i { width: .6em; height: .6em; border-radius: 50%; background: #9aa5ae; }
+.bt-firebtn.on { border-color: #FF8A5A; } .bt-firebtn.on i { background: #FF5A3A; box-shadow: 0 0 0 .2em rgba(255,90,58,.3); }
+/* survival is solo: no squad comms */
+#s-battle.solo .bt-commsbtn, #s-battle.solo .bt-micbtn, #s-battle.solo .bt-order, #s-battle.solo .bt-wheel { display: none !important; }
+#s-battle.solo .bt-firebtn { top: calc(var(--sat, 0px) + 11.4em); }
+#s-battle.over .bt-firebtn, #s-battle.intro .bt-firebtn { opacity: 0; pointer-events: none; }
+/* keyboard players also get the buttons: smaller, with their key on each */
+#s-battle:not(.touch) .bt-acts { font-size: 0.82em; }
+.act .kb { position: absolute; bottom: -0.55em; left: 50%; transform: translateX(-50%); font: 400 0.62em "Bebas Neue", Impact, sans-serif; letter-spacing: .05em; background: rgba(10,12,24,.75); color: #fff; border-radius: .35em; padding: .05em .4em 0; white-space: nowrap; pointer-events: none; }
+#s-battle.touch .act .kb { display: none; }
