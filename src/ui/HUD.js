@@ -16,7 +16,7 @@ export class HUD {
         <div class="hud-right"><div class="hud-score js-score">0</div><div class="hud-coins">${ic('coin')}<span class="js-mcoins">0</span></div></div>
       </div>
       <div class="hud-obj"><span class="js-objl"></span><b class="js-objp"></b></div>
-      <div class="boss js-boss"><div class="bn js-bossn"></div><div class="bb"><i class="js-bossb"></i></div></div>
+      <div class="boss js-boss"><div class="bh"><span class="bn js-bossn"></span><span class="bph js-bossph"></span></div><div class="bb"><s class="js-bosst"></s><i class="js-bossb"></i><span class="bseg js-bossseg"></span></div><div class="bst js-bosss"></div></div>
       <div class="banner js-banner"><div class="b1"></div><div class="b2"></div></div>
       <div class="hint js-hint"><span></span></div>
       <div class="chips">
@@ -36,7 +36,7 @@ export class HUD {
       </div>`);
     const q = (s) => el.querySelector(s);
     this.n = { time: q('.js-time'), hpbar: q('.js-hpbar'), hpfill: q('.js-hpbar i'), score: q('.js-score'), coins: q('.js-mcoins'),
-      objl: q('.js-objl'), objp: q('.js-objp'), boss: q('.js-boss'), bossn: q('.js-bossn'), bossb: q('.js-bossb'),
+      objl: q('.js-objl'), bosst: q('.js-bosst'), bossseg: q('.js-bossseg'), bosss: q('.js-bosss'), bossph: q('.js-bossph'), objp: q('.js-objp'), boss: q('.js-boss'), bossn: q('.js-bossn'), bossb: q('.js-bossb'),
       banner: q('.js-banner'), hint: q('.js-hint'), fire: q('.js-fire'), missile: q('.js-missile'), special: q('.js-special'), flare: q('.js-flare'), warn: q('.js-warn'), boost: q('.js-boost'), bst: q('.js-bstbar i'),
       radar: q('.js-radar'), shield: q('.js-c-shield'), rapid: q('.js-c-rapid'), spread: q('.js-c-spread') };
     game.input.bindControls({ zone: q('.js-zone'), base: q('.js-joy'), knob: q('.js-knob'), fire: this.n.fire, missile: this.n.missile, special: this.n.special, flare: this.n.flare, boost: this.n.boost });
@@ -87,7 +87,19 @@ export class HUD {
     this._set('fc', w.flares, (v) => { n.flare.querySelector('.cnt').textContent = v; n.flare.classList.toggle('empty', v <= 0); });
     this._set('th', world.missiles.threats > 0 && !world.ending ? 1 : 0, (v) => { n.warn.classList.toggle('on', !!v); n.flare.classList.toggle('alert', !!v); });
     this._chip('shield', p.shield); this._chip('rapid', p.rapid); this._chip('spread', p.spreadT);
-    if (this.boss) this._set('b', Math.max(0, Math.ceil((this.boss.hp / this.boss.maxHp) * 100)), (v) => { n.bossb.style.width = v + '%'; });
+    if (this.boss) {
+      const b = this.boss, pct = Math.max(0, (b.hp / b.maxHp) * 100);
+      this._set('b', Math.ceil(pct), (v) => { n.bossb.style.width = v + '%'; });
+      // damage trail: a pale chunk that drains after the real bar
+      this.trail = this.trail == null ? pct : Math.max(pct, this.trail - dt * 18);
+      n.bosst.style.width = this.trail + '%';
+      const st = b.invuln > 0 ? 'armor' : b.vent > 0 ? 'weak' : b.tele ? 'charge' : '';
+      if (st !== this.bst) {
+        this.bst = st; n.boss.dataset.st = st;
+        n.bosss.textContent = st === 'armor' ? 'ARMOR SHIFTING' : st === 'weak' ? 'WEAK POINT: DOUBLE DAMAGE' : st === 'charge' ? 'CHARGING: GET CLEAR' : '';
+      }
+      if (this.bph !== b.phase) { this.bph = b.phase; n.bossph.textContent = `PHASE ${b.phase + 1}/${b.def.phases.length}`; }
+    }
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) n.hint.classList.remove('on'); }
     // radar map
     const on = this.game.save.data.settings.radar !== false;
@@ -121,9 +133,11 @@ export class HUD {
     this.hintT = dur;
   }
   showBoss(boss) {
-    this.boss = boss; this.c.b = -1;
+    this.boss = boss; this.c.b = -1; this.trail = null; this.bst = null; this.bph = -1;
+    this.n.bossseg.innerHTML = boss.def.phases.slice(0, -1).map((p) => `<b style="left:${p.until * 100}%"></b>`).join('');
     this.n.bossn.textContent = boss.def.name;
     this.n.boss.classList.add('on');
   }
+  bossState() { /* state label is driven per-frame from the boss itself */ }
   hideBoss() { this.boss = null; this.n.boss.classList.remove('on'); }
 }

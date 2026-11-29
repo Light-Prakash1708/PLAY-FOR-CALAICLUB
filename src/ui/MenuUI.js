@@ -1,4 +1,5 @@
 // Loading screen, main menu and the daily-reward dialog.
+import { avatarSVG } from './ProfileUI.js';
 import { ic, LOGO_PLANE } from '../art/Icons.js';
 import { coinChip, starChip } from './UI.js';
 import { LEVELS } from '../data/levels.js';
@@ -35,7 +36,7 @@ export class MenuUI {
       <div class="load-tip"></div>`);
     this.menu = ui.addScreen('menu', `
       <div class="menu-top">
-        <div class="profile"><div class="lvl js-plvl">1</div><div><div class="rank js-rank">Cadet</div><div class="xp"><i class="js-xp"></i></div></div></div>
+        <button class="profile" data-act="profile" aria-label="Edit pilot profile"><div class="pav js-pav"></div><div class="lvl js-plvl">1</div><div><div class="pname js-pname"></div><div class="rank js-rank">Cadet</div><div class="xp"><i class="js-xp"></i></div></div></button>
         <div class="menu-cur">${starChip()}${coinChip()}</div>
       </div>
       <div class="menu-logo">${LOGO}</div>
@@ -92,6 +93,8 @@ export class MenuUI {
   refresh() {
     const g = this.game, d = g.save.data, m = this.menu, pilot = g.rewards.pilot();
     m.querySelector('.js-plvl').textContent = pilot.level;
+    m.querySelector('.js-pav').innerHTML = avatarSVG(g.save.data.meta.avatar);
+    m.querySelector('.js-pname').textContent = g.save.data.battle.name || 'TAP TO SET CALL SIGN';
     m.querySelector('.js-rank').textContent = pilot.rank;
     m.querySelector('.js-xp').style.width = Math.round(pilot.progress * 100) + '%';
     const z = (d.battle && d.battle.cfg && +d.battle.cfg.size) || 3;

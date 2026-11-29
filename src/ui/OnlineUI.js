@@ -9,6 +9,7 @@ import { MAPS, DIFFICULTY, SIZES } from '../battle/battleData.js';
 import { AIRCRAFT_BY_ID } from '../data/aircraft.js';
 import { State } from '../core/GameState.js';
 import { cleanChat } from '../battle/Tactics.js';
+import { avatarSVG, cleanAvatar } from './ProfileUI.js';
 
 export const BONDS = [[0, 'NEW WINGMATE'], [3, 'WINGMEN'], [10, 'BROTHERS IN ARMS'], [25, 'LEGENDARY DUO']];
 export const bondOf = (games) => BONDS.filter((b) => games >= b[0]).pop()[1];
@@ -127,7 +128,7 @@ export class OnlineUI {
     if (BATTLE_MSGS.has(d.t)) { if (b.running && b.sync) b.sync.onData(d); return; }
     switch (d.t) {
       case 'hello':
-        net.friend = { name: String(d.name || 'PILOT').replace(/[^A-Z0-9 _.-]/gi, '').slice(0, 12).toUpperCase() || 'PILOT', ac: { id: AIRCRAFT_BY_ID[d.ac && d.ac.id] ? d.ac.id : 'ember', stats: this._cleanStats(d.ac && d.ac.stats) } };
+        net.friend = { name: String(d.name || 'PILOT').replace(/[^A-Z0-9 _.-]/gi, '').slice(0, 12).toUpperCase() || 'PILOT', ac: { id: AIRCRAFT_BY_ID[d.ac && d.ac.id] ? d.ac.id : 'ember', stats: this._cleanStats(d.ac && d.ac.stats) }, av: cleanAvatar(d.av) };
         this._friendName = net.friend.name;
         if (net.isGuest) { this.hostCfg = d.cfg; this.mode = d.mode === 'versus' ? 'versus' : 'coop'; this.ui.toast(`Connected to ${net.friend.name}'s room`, 'good'); }
         else this.ui.toast(`${net.friend.name} joined your room`, 'good');
@@ -178,6 +179,7 @@ export class OnlineUI {
     else if (st === 'connected' && net.isHost) { msg = name ? `<b>${esc(name)}</b> is in! Pick the battleground on the setup screen, then press <b>START BATTLE</b> or <b>FIGHT!</b>` : '<i class="on-spin"></i> Linking up...'; cls = 'good'; }
     else if (st === 'connected') { msg = `<i class="on-spin"></i> Connected to <b>${esc(name || 'the host')}</b>. Waiting for them to start the battle...`; cls = 'good'; }
     else if (st === 'error') { msg = esc(net.error); cls = 'bad'; }
+    if (st === 'connected' && net.friend && net.friend.av) msg = `<span class="on-fav">${avatarSVG(net.friend.av)}</span>` + msg;
     const s = $('.js-onstat'); s.innerHTML = msg; s.className = 'on-status js-onstat ' + cls;
     $('.js-onchat').style.display = st === 'connected' ? '' : 'none';
     this._renderSquad();
@@ -253,7 +255,7 @@ export class OnlineUI {
   }
   _hello() {
     const me = this._me();
-    this.net.send({ t: 'hello', name: me.name, ac: { id: me.id, stats: me.stats }, cfg: this.net.isHost ? this.bui._cfg() : null, mode: this.mode });
+    this.net.send({ t: 'hello', av: this.game.save.data.meta.avatar, name: me.name, ac: { id: me.id, stats: me.stats }, cfg: this.net.isHost ? this.bui._cfg() : null, mode: this.mode });
   }
   _cleanStats(s) {
     const o = {};

@@ -8,6 +8,7 @@ const MAP_IDS = ['desert', 'peaks', 'warzone', 'ocean', 'city', 'lava'];
 
 import { DEV, detectQuality } from '../core/GameConfig.js';
 import { CATALOG_BY_ID } from '../data/catalog.js';
+import { cleanAvatar } from '../ui/ProfileUI.js';
 
 const KEY = DEV ? 'skystrike.dev.save' : 'skystrike.save';   // the dev build never touches real progress
 export const SAVE_VERSION = 3;
@@ -40,7 +41,7 @@ export function defaultSave() {
 }
 const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'top' } });
 /** Progression and cosmetics (v2). Earned items only: premium entitlements are never stored here. */
-export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true, squad: [] });
+export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true, squad: [], avatar: null, profileSet: false });
 
 const num = (v, d, lo = 0, hi = 1e9) => (typeof v === 'number' && isFinite(v) ? clamp(v, lo, hi) : d);
 const int = (v, d, lo, hi) => Math.floor(num(v, d, lo, hi));
@@ -107,6 +108,8 @@ export function validateSave(raw) {
   const eq = m.equip || {};
   if (typeof eq.trail === 'string' && CATALOG_BY_ID[eq.trail]) dm.equip.trail = eq.trail;
   dm.analytics = m.analytics !== false;
+  if (m.avatar) dm.avatar = cleanAvatar(m.avatar);
+  dm.profileSet = !!m.profileSet;
   if (Array.isArray(m.squad)) dm.squad = m.squad.slice(0, 8).filter((e) => e && typeof e.name === 'string').map((e) => ({ name: e.name.replace(/[^A-Z0-9 _.-]/gi, '').slice(0, 12), games: int(e.games, 0, 0, 1e5), wins: int(e.wins, 0, 0, 1e5), last: int(e.last, 0, 0, 1e13) }));
   return d;
 }

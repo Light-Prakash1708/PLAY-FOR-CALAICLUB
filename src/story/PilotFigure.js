@@ -11,8 +11,8 @@ const LOOKS = {
 };
 
 /** Returns SVG markup for a pilot. viewBox 0 0 100 110. */
-export function pilotSVG(who) {
-  const L = LOOKS[who] || LOOKS.falcon;
+export function pilotSVG(who, look) {
+  const L = look || LOOKS[who] || LOOKS.falcon;
   const gogUp = L.goggles === 'up';
   const goggles = (y, glow) => `
     <g class="pf-gog">
@@ -53,6 +53,8 @@ export function pilotSVG(who) {
         <path d="M32 33 C42 28 58 28 68 33" stroke="${L.helmetD}" stroke-width="1.5" fill="none" opacity=".7"/>
         <ellipse cx="40" cy="27" rx="9" ry="4" fill="#fff" opacity=".18"/>
         ${gogUp ? goggles(37, false) : goggles(54, who === 'vex')}
+        ${L.extra === 'visor' ? `<path d="M26 46 C30 40 70 40 74 46 L72 60 C62 64 38 64 28 60 Z" fill="${L.lens}" opacity=".55"/>` : ''}
+        ${L.decal ? `<path d="M44 24 l6 -4 l6 4 l-6 6z" fill="${L.badge}"/>` : ''}
         ${L.extra === 'headset' ? `<path d="M74 58 C82 64 72 72 60 70" stroke="#222" stroke-width="2.2" fill="none"/><circle cx="59" cy="70" r="2.6" fill="#222"/>` : ''}
       </g>
       <!-- saluting arm -->

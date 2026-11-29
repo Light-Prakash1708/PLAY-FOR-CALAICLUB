@@ -292,7 +292,7 @@ export class BattleUI {
   _initComms() {
     const g = this.game, ui = this.ui, root = ui.$('#s-battle') || document;
     const wheel = ui.$('.js-wheel'), chat = ui.$('.js-chat'), inp = chat.querySelector('input');
-    const live = () => g.mode === 'battle' && g.battle.running && !g.battle.over && g.battle.phase === 'play' && g.battle.humans[0] && g.battle.humans[0].alive;
+    const live = () => g.mode === 'battle' && g.battle.running && !g.battle.over && g.battle.phase === 'play' && !!g.battle.humans[0];      // comms work while respawning too
     const issue = (id) => { if (live()) g.battle.tactics.issue(g.battle.humans[0], id); wheel.classList.remove('on'); };
     ui.on('bcomms', () => { if (live()) { wheel.classList.toggle('on'); ui.$('.js-chatb').style.display = g.net && g.net.connected ? '' : 'none'; } });
     ui.on('bcomm', (el) => issue(el.dataset.id));

@@ -4,7 +4,7 @@ import { clamp, rand, TAU } from '../core/utils.js';
 const HALF_PI = Math.PI / 2;
 
 export function bossInit(e) {
-  e.phase = 0; e.invuln = 0; e.spiral = null; e.turret = 0;
+  e.phase = 0; e.invuln = 0; e.spiral = null; e.turret = 0; e.tele = null; e.vent = 0;
   e.atkT = e.def.phases[0].attacks.map((a, i) => 1.5 + i * 0.8);
 }
 
@@ -51,6 +51,13 @@ function attack(e, a, world) {
   }
 }
 
+/** After a heavy attack the boss vents heat: slow, and its core takes double damage. */
+function ventStart(e, world, dur) {
+  e.vent = dur;
+  world.game.hud.bossState && world.game.hud.bossState('WEAK POINT EXPOSED');
+  world.audio.sfx('overheat');
+}
+
 export function bossThink(e, dt, world) {
   const def = e.def, p = world.player;
   let ph = def.phases[e.phase];
@@ -70,13 +77,24 @@ export function bossThink(e, dt, world) {
     world.onBossPhase(e);
   }
   if (e.invuln > 0) e.invuln -= dt;
-  e.speedMul = ph.speed;
+  if (e.vent > 0) { e.vent -= dt; e.speedMul = ph.speed * 0.45; }
+  if (e.vent <= 0) e.speedMul = ph.speed;
   // ---- attacks ----
   if (p.alive && !world.ending && e.invuln <= 0 && e.t > 2 && e.dist < 600) {
     const mul = world.level.fireMul;
     for (let i = 0; i < ph.attacks.length; i++) {
       e.atkT[i] -= dt * mul;
-      if (e.atkT[i] <= 0) { e.atkT[i] = ph.attacks[i].cd * rand(0.9, 1.1); attack(e, ph.attacks[i], world); }
+      if (e.atkT[i] <= 0 && !e.tele) {
+        e.atkT[i] = ph.attacks[i].cd * rand(0.9, 1.1);
+        const big = ph.attacks[i].kind === 'ring' || ph.attacks[i].kind === 'spiral';
+        // big attacks are telegraphed: the boss charges up (warning ring + tone) before firing
+        if (big) { e.tele = { a: ph.attacks[i], t: 0.9, max: 0.9 }; world.audio.sfx('lockOn'); }
+        else attack(e, ph.attacks[i], world);
+      }
+    }
+    if (e.tele) {
+      e.tele.t -= dt;
+      if (e.tele.t <= 0) { const a = e.tele.a; e.tele = null; attack(e, a, world); if (a.kind === 'ring') ventStart(e, world, 2.4); }
     }
     const sp = e.spiral;
     if (sp) {
@@ -87,7 +105,7 @@ export function bossThink(e, dt, world) {
         for (let k = 0; k < sp.a.arms; k++) world.bullets.fire(e.x, e.y, sp.ang + (k / sp.a.arms) * TAU, sp.a.speed, sp.a.dmg, 1, 3.4, 5);
         world.audio.sfx('enemyShoot');
       }
-      if (sp.t <= 0) e.spiral = null;
+      if (sp.t <= 0) { e.spiral = null; ventStart(e, world, 2.8); }
     }
   }
   // ---- movement: slow menacing orbit around the player ----

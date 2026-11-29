@@ -41,6 +41,7 @@ import { Analytics } from '../systems/Analytics.js';
 import { Backend } from '../net/Backend.js';
 import { pollGamepad } from '../systems/Gamepad.js';
 import { PilotUI } from '../ui/PilotUI.js';
+import { ProfileUI } from '../ui/ProfileUI.js';
 
 export class Game {
   constructor(canvas, uiRoot) {
@@ -78,6 +79,7 @@ export class Game {
     this.battleHud = ui.battle = new BattleUI(ui);
     ui.controls = new ControlsUI(ui);
     ui.pilot = new PilotUI(ui);
+    ui.profile = new ProfileUI(ui);
     this.radio = new Radio(this, uiRoot);
     this.intro = new IntroScene(this);
     this.introOn = false;
@@ -147,6 +149,8 @@ export class Game {
   enterMenu() {
     this.introOn = false;
     if (this.net && this.net.active) this.net.close();          // leaving to the main menu leaves the room
+    // first visit: set up your pilot (skipped in automated tests)
+    if (!this.save.data.meta.profileSet && !navigator.webdriver && !this._profileAsked) { this._profileAsked = true; setTimeout(() => this.ui.profile.open(true), 600); }
     this.world.stop(); this.battle.stop(); this.mode = 'campaign';
     this.battle.input.setEnabled(false);
     this.input.enabled = false; this.input.reset();

@@ -93,6 +93,7 @@ export class World {
   damageEnemy(e, dmg, x, y, ang) {
     if (!e.alive || e.dying) return;
     if (e.def.boss && e.invuln > 0) { this.vfx.spark(x, y, ang, 2, '#FFFFFF'); return; }
+    if (e.def.boss && e.vent > 0) { dmg *= 2; if (Math.random() < 0.35) this.vfx.text(x, y - 10, 'CRIT', '#FFE38A', 15); }
     e.hp -= dmg;
     e.flash = 0.07;
     if (e.def.cloak) e.alpha = Math.max(e.alpha, 0.85);
@@ -175,6 +176,27 @@ export class World {
     }
   }
 
+  /** Boss tells: charge-up warning before big attacks, glowing core while vulnerable, grey shell while armoured. */
+  _bossFx(ctx, e) {
+    const t = this.time;
+    ctx.save(); ctx.translate(e.x, e.y);
+    if (e.tele) {
+      const k = 1 - e.tele.t / e.tele.max;
+      ctx.strokeStyle = `rgba(255,70,60,${0.35 + k * 0.5})`; ctx.lineWidth = 3 + k * 3;
+      ctx.beginPath(); ctx.arc(0, 0, e.r * (2.6 - k * 1.3), 0, TAU); ctx.stroke();
+      ctx.setLineDash([10, 10]); ctx.lineDashOffset = -t * 60; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, e.r * 2.8, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (e.vent > 0) {
+      const pulse = 0.6 + 0.4 * Math.sin(t * 14);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r * 1.1);
+      g.addColorStop(0, `rgba(255,240,170,${0.9 * pulse})`); g.addColorStop(0.4, `rgba(255,150,60,${0.5 * pulse})`); g.addColorStop(1, 'rgba(255,90,40,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, e.r * 1.1, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = `rgba(255,226,120,${pulse})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, e.r * 1.3, 0, TAU); ctx.stroke();
+    }
+    if (e.invuln > 0) { ctx.strokeStyle = 'rgba(200,220,255,0.6)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, e.r * 1.5, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
   onBossPhase(e) {
     this.game.hud.banner(`PHASE ${e.phase + 1}`, e.def.name, 1.6, true);
     // a breather between phases: repairs and ammunition shake loose
@@ -371,6 +393,7 @@ export class World {
       if (!e.alive || Math.abs(e.x - cam.x) > hw + e.r || Math.abs(e.y - cam.y) > hh + e.r) continue;
       e.render(ctx, this.time, q);
     }
+    for (const e of list) if (e.def.boss && e.alive && !e.dying) this._bossFx(ctx, e);
     this.flares.render(ctx, this.time);
     this.missiles.render(ctx, this.time);
     this.player.render(ctx, q);

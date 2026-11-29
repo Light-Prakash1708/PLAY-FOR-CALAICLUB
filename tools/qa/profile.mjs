@@ -1,0 +1,17 @@
+import { open } from './lib.mjs';
+const { browser, page, errs } = await open({ viewport: { width: 1280, height: 760 } });
+await page.screenshot({ path: '/home/claude/qa/shots/prof_menu0.png', clip: { x: 0, y: 0, width: 1280, height: 200 } });
+await page.click('[data-act=profile]', { force: true }); await page.waitForTimeout(300);
+await page.click('[data-act=prroll]', { force: true });
+await page.click('[data-act=prset][data-k=helmet][data-v="#B33A3A"]', { force: true });
+await page.click('[data-act=prset][data-k=extra][data-v=visor]', { force: true });
+await page.screenshot({ path: '/home/claude/qa/shots/prof_edit.png' });
+const nm = await page.inputValue('.js-prname');
+await page.click('[data-act=prsave]', { force: true }); await page.waitForTimeout(300);
+await page.screenshot({ path: '/home/claude/qa/shots/prof_menu.png', clip: { x: 0, y: 0, width: 1280, height: 200 } });
+const r = await page.evaluate(() => { const d = window.__skyStrike.save.data; return { name: d.battle.name, av: d.meta.avatar, menu: document.querySelector('.js-pname').textContent }; });
+await page.reload(); await page.waitForSelector('#s-loading.ready');
+const kept = await page.evaluate(() => window.__skyStrike.save.data.meta.avatar && window.__skyStrike.save.data.meta.avatar.helmet);
+const ok = r.name === nm && r.av.helmet === '#B33A3A' && r.av.extra === 'visor' && r.menu === nm && kept === '#B33A3A' && errs.length === 0;
+console.log(`${ok ? 'PASS' : 'FAIL'}  profile: call sign generator + avatar editor saved and shown  ${JSON.stringify({ nm, r, kept, errs })}`);
+await browser.close();

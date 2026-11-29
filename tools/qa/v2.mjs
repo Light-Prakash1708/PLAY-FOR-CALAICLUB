@@ -52,6 +52,7 @@ await page.click('[data-act=battle]', { force: true }); await page.waitForTimeou
 await page.click('[data-act=bmode][data-id=team]', { force: true });
 await page.click('[data-act=bsize][data-id="4"]', { force: true });
 await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(5600);
+await G(() => { const w = window.__skyStrike.battle; w.humans[0].damage = () => false; });
 await page.keyboard.press('Digit3');
 let maxForm = 0; for (let i = 0; i < 12; i++) { await page.waitForTimeout(300); maxForm = Math.max(maxForm, await G(() => window.__skyStrike.battle.tactics.wingmen.filter((b) => b.alive && b.inFormation).length)); }
 const v6 = await G((mf) => { const w = window.__skyStrike.battle; return { order: w.orders[0] && w.orders[0].mode, inForm: mf, log: document.querySelector('.js-comms').textContent, chip: document.querySelector('.js-order').textContent }; }, maxForm);
@@ -62,6 +63,7 @@ await page.waitForTimeout(700);
 await page.keyboard.press('Digit1'); await page.waitForTimeout(1800);
 const v6b = await G(() => { const w = window.__skyStrike.battle, t = w.orders[0] && w.orders[0].target; return { mode: w.orders[0] && w.orders[0].mode, onTarget: w.tactics.wingmen.filter((b) => b.alive && b.brain.target === t).length, pings: w.tactics.pings.length }; });
 check('V6b FOCUS: every wingman switches to your target and it gets marked', v6b.mode === 'focus' && v6b.onTarget >= 2 && v6b.pings >= 1, v6b);
+await G(() => { const me = window.__skyStrike.battle.humans[0]; me.invuln = 99; me.hp = me.maxHp; console.log('alive', me.alive); });
 await page.click('[data-act=bcomms]', { force: true }); await page.waitForTimeout(200);
 const wheelOn = await G(() => document.querySelector('.js-wheel').classList.contains('on'));
 await page.screenshot({ path: '/home/claude/qa/shots/v3_wheel.png' });
