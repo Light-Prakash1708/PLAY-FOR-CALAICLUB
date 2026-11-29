@@ -55,6 +55,17 @@ export class Game {
     this.upgrades = new UpgradeManager(this.save);
     this.rewards = new RewardManager(this.save, this.upgrades);
     this.analytics = new Analytics(this);
+    // a newer deploy is live (set by the update check in index.html): switch over at a calm moment,
+    // never in the middle of a match or an online room
+    setInterval(() => {
+      if (!window.__skyUpdate || this._updating) return;
+      const calm = (this.state.is(State.MENU) || this.state.is(State.LOADING)) && !this.introOn && !(this.net && this.net.active) && !this.ui.anyModal();
+      if (!calm) return;
+      this._updating = true;
+      try { this.save.save(); } catch (_) {}
+      this.ui.toast('Updating to the latest version...', 'good');
+      setTimeout(() => location.reload(), 900);
+    }, 1500);
     this.inventory = new Inventory(this);
     this.progress = new Progress(this);
     this.backend = new Backend(this);
