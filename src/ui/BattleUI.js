@@ -10,6 +10,7 @@ import { OnlineUI } from './OnlineUI.js';
 import { copyText } from './copy.js';
 import { COMMS, COMMS_BY_ID } from '../battle/Tactics.js';
 import { VoiceCommands } from '../battle/VoiceCommands.js';
+import { shareCard } from './ShareCard.js';
 
 export class BattleUI {
   constructor(ui) {
@@ -156,10 +157,14 @@ export class BattleUI {
         <button class="btn white small" data-act="bsetup" style="flex:1">${ic('gear')}CHANGE</button>
         <button class="btn" data-act="brestart" style="flex:1.6">${ic('replay')}PLAY AGAIN</button>
       </div>
-      <button class="btn teal small wide" data-act="bchallenge" style="margin-top:.6em">${ic('plane')}CHALLENGE A FRIEND</button>
+      <div class="row" style="display:flex;gap:.6em;margin-top:.6em">
+        <button class="btn gold small js-bshare" data-act="bshare" style="flex:1">${ic('star')}SHARE RESULT</button>
+        <button class="btn teal small" data-act="bchallenge" style="flex:1">${ic('plane')}CHALLENGE</button>
+      </div>
       <div style="text-align:center"><button class="link" data-act="quit" style="color:var(--ink-soft)">Main menu</button></div></div>`, 'overlay');
     ui.on('bsetup', () => { this.online.toSetup(); this.openSetup(); });
     ui.on('bchallenge', () => this.share(this.lastResult));
+    ui.on('bshare', () => this.shareResult(this.lastResult));
 
     // ---------- share link ----------
     ui.addModal('invite', `<h3 class="js-ivt">INVITE A FRIEND</h3><p class="js-ivx"></p>
@@ -247,6 +252,18 @@ export class BattleUI {
     this._invite = inv;
     this.ui.openModal('invite');
     if (navigator.share && !inv.local) navigator.share({ title: 'Sky Strike', text: inv.text, url: inv.url }).catch(() => {});
+  }
+  async shareResult(r) {
+    if (!r) return;
+    const btn = this.ui.$('.js-bshare'), me = r.board.find((b) => b.human);
+    const inv = makeInvite({ n: this.pilotName(), m: r.mapId, d: r.difficulty, k: me ? me.kills : -1, w: r.winner === 0 ? 1 : 0, z: r.size });
+    const text = r.mode === 'survival' ? `I reached wave ${r.waves || 0} in Sky Strike survival. Beat that:` : `${r.title} in Sky Strike with ${me ? me.kills : 0} kills. Beat my score:`;
+    btn.lastChild.textContent = 'MAKING CARD...';
+    let how = 'fail';
+    try { how = await shareCard(r, this.pilotName(), this.game.save.data.meta.avatar, inv.local ? '' : inv.url, text); } catch (_) {}
+    btn.lastChild.textContent = how === 'downloaded' ? 'SAVED!' : how === 'shared' ? 'SHARED!' : 'SHARE RESULT';
+    setTimeout(() => { btn.lastChild.textContent = 'SHARE RESULT'; }, 1800);
+    this.game.analytics.track('share_card', { how, mode: r.mode });
   }
   _copy() {
     const inp = this.ui.$('.js-ivl'), btn = this.ui.$('.js-ivc');
@@ -336,13 +353,20 @@ export class BattleUI {
     const n = this.n, p = this.p, h = w.humans[0];
     this._set('s0', w.score[0], (v) => { n.s0.textContent = v; n.bar0.style.width = Math.min(100, (v / w.mode.killTarget) * 100) + '%'; this._bump(n.s0); });
     this._set('s1', w.score[1], (v) => { n.s1.textContent = v; n.bar1.style.width = Math.min(100, (v / w.mode.killTarget) * 100) + '%'; this._bump(n.s1); });
-    this._set('goal', w.sudden ? -1 : w.mode.killTarget, (v) => { n.goal.textContent = v < 0 ? 'NEXT KILL WINS' : `FIRST TO ${v}`; });
+    const sv = w.surv;
+    if (sv) this._set('goal', `s${sv.wave}.${sv.lives}`, () => { n.goal.innerHTML = `WAVE ${sv.wave || 1} <span class="bt-lives">${'<i></i>'.repeat(Math.max(0, sv.lives))}</span>`; });
+    else this._set('goal', w.sudden ? -1 : w.mode.killTarget, (v) => { n.goal.textContent = v < 0 ? 'NEXT KILL WINS' : `FIRST TO ${v}`; });
     const tLeft = w.sudden ? w.suddenT : w.roundT;
     this._set('t', Math.ceil(tLeft), (v) => { n.time.textContent = formatTime(Math.max(0, v)); n.time.classList.toggle('low', v <= 30); });
     // zone status
     const z = w.zone;
     let zt, zc = '';
     if (h.alive && w.phase !== 'intro' && !z.inside(h.x, h.y)) { zt = `OUTSIDE ZONE! -${Math.round(z.dps)} HP/s`; zc = 'bad'; }
+    else if (sv) {
+      const left = w.fighters.filter((f) => f.team === 1 && f.alive).length;
+      if (sv.active) { zt = `${left} HOSTILE${left === 1 ? '' : 'S'} LEFT`; zc = left <= 1 ? 'warn' : ''; }
+      else { zt = `WAVE ${sv.wave + 1} IN ${Math.max(0, Math.ceil(sv.next))}`; zc = 'quiet'; }
+    }
     else if (z.shrinking) { zt = 'ZONE CLOSING IN'; zc = 'warn'; }
     else if (z.countdown > 0) { zt = `ZONE SHRINKS IN ${formatTime(Math.ceil(z.countdown))}`; if (z.countdown > 10) zc = 'quiet'; }
     else { zt = 'FINAL ZONE'; zc = 'quiet'; }
@@ -464,7 +488,7 @@ export class BattleUI {
     const row = (b) => `<tr class="t${b.team}${b.human ? ' me' : ''}"><td>${b === mvp ? '<em>MVP</em> ' : ''}${esc(b.human ? this.game.save.data.battle.name || 'YOU' : b.name)}</td><td>${b.kills}</td><td>${b.assists}</td><td>${b.deaths}</td></tr>`;
     $('.js-board').innerHTML = `<table><thead><tr><th>PILOT</th><th>K</th><th>A</th><th>D</th></tr></thead><tbody>${
       [0, 1].map((team) => r.board.filter((b) => b.team === team).sort((a, b) => b.kills - a.kills).map(row).join('')).join('<tr class="gap"><td colspan="4"></td></tr>')}</tbody></table>`;
-    $('.js-rnote').innerHTML = reward ? `${ic('coin')} +${fmt(reward.coins)} coins earned${reward.best ? ' · NEW BEST!' : ''}` : '';
+    $('.js-rnote').innerHTML = reward ? `${ic('coin')} +${fmt(reward.coins)} coins earned${r.newBestWave ? ` · NEW BEST: WAVE ${r.waves}!` : reward.best ? ' · NEW BEST!' : ''}` : '';
     this.ui.overlay('bresult');
   }
 }

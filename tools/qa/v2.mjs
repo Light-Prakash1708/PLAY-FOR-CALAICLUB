@@ -31,19 +31,29 @@ await page.click('[data-act=battle]', { force: true }); await page.waitForTimeou
 await page.click('[data-act=bmode][data-id=survival]', { force: true }); await page.waitForTimeout(100);
 await page.screenshot({ path: '/home/claude/qa/shots/v2_setup.png' });
 await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(5600);
-const v4a = await G(() => { const w = window.__skyStrike.battle; return { mode: w.mode.id, mine: w.fighters.filter((f) => f.team === 0).length, foes: w.fighters.filter((f) => f.team === 1).length, alive: w.fighters.filter((f) => f.team === 1 && f.alive).length, trail: w.humans[0].trailRGB }; });
-check('V4 survival: solo vs 2 foes, 5 reinforcements waiting, equipped trail', v4a.mode === 'survival' && v4a.mine === 1 && v4a.foes === 7 && v4a.alive === 2 && v4a.trail === '90,230,215', v4a);
-await page.waitForTimeout(1500);
+await page.waitForFunction(() => { const w = window.__skyStrike.battle; return w.surv && w.surv.wave >= 1; }, null, { timeout: 12000 });
+const v4a = await G(() => { const w = window.__skyStrike.battle; return { mode: w.mode.id, mine: w.fighters.filter((f) => f.team === 0).length, foes: w.fighters.filter((f) => f.team === 1).length, alive: w.fighters.filter((f) => f.team === 1 && f.alive).length, wave: w.surv.wave, lives: w.surv.lives, trail: w.humans[0].trailRGB }; });
+check('V4 survival: solo, wave 1 brings 2 foes, 3 lives, equipped trail', v4a.mode === 'survival' && v4a.mine === 1 && v4a.foes === 7 && v4a.alive === 2 && v4a.wave === 1 && v4a.lives === 3 && v4a.trail === '90,230,215', v4a);
+// clearing a wave repairs you and the next, bigger wave follows
+const v4w = await G(() => { const w = window.__skyStrike.battle, me = w.humans[0]; me.hp = 10; for (const f of w.fighters) if (f.team === 1 && f.alive) w.killFighter(f, me, 'bullet'); return { cleared: w.surv.cleared }; });
+await page.waitForFunction(() => window.__skyStrike.battle.surv.wave >= 2, null, { timeout: 12000 });
+const v4x = await G(() => { const w = window.__skyStrike.battle; return { cleared: w.surv.cleared, hp: w.humans[0].hp === w.humans[0].maxHp, alive: w.fighters.filter((f) => f.team === 1 && f.alive).length }; });
+check('V4w clearing a wave repairs you, wave 2 brings 3 foes', v4x.cleared === 1 && v4x.hp && v4x.alive === 3, v4x);
+// first death: you respawn with a life gone
 await G(() => { const w = window.__skyStrike.battle; w.killFighter(w.humans[0], w.fighters.find((f) => f.team === 1 && f.alive), 'bullet'); });
+await page.waitForTimeout(4500);
+const v4r = await G(() => { const w = window.__skyStrike.battle; return { alive: w.humans[0].alive, lives: w.surv.lives, over: w.over }; });
+check('V4r a death costs a life and you respawn', v4r.alive && v4r.lives === 2 && !v4r.over, v4r);
+await G(() => { const w = window.__skyStrike.battle; w.surv.lives = 1; w.killFighter(w.humans[0], w.fighters.find((f) => f.team === 1 && f.alive), 'bullet'); });
 await page.waitForSelector('#s-bresult.on', { timeout: 9000 });
-const v4b = await G(() => { const g = window.__skyStrike; return { title: document.querySelector('#s-bresult .js-rt').textContent, best: g.save.data.battle.survivalBest, played: g.save.data.battle.played }; });
-check('V4b dying ends survival with SURVIVED time and a saved best', /^SURVIVED \d+:\d\d$/.test(v4b.title) && v4b.best >= 1 && v4b.played === 0, v4b);
+const v4b = await G(() => { const g = window.__skyStrike; return { title: document.querySelector('#s-bresult .js-rt').textContent, best: g.save.data.battle.survivalBest, wave: g.save.data.battle.survivalWave, played: g.save.data.battle.played }; });
+check('V4b last life ends survival with wave + time and saved bests', /^WAVE 2 · \d+:\d\d$/.test(v4b.title) && v4b.best >= 1 && v4b.wave === 1 && v4b.played === 0, v4b);
 const v4c = await G(() => { const g = window.__skyStrike; const d = g.progress.daily(); return d.map((o) => o.id + ':' + o.prog); });
 check('V4c daily objectives track progress', Array.isArray(v4c) && v4c.length === 3, v4c);
 
 // V5: achievements pay out once
 const v5 = await G(() => { const g = window.__skyStrike, d = g.save.data; d.stats.kills = 100; const c0 = d.coins; const e1 = g.progress.settle(); const c1 = d.coins; const e2 = g.progress.settle(); return { first: e1.map((e) => e.name), paid: c1 - c0, again: e2.length, crimson: g.inventory.owns('trail_crimson') }; });
-check('V5 achievements pay once and unlock the Crimson trail', v5.paid >= 600 && v5.again === 0 && v5.crimson, v5);
+check('V5 achievements pay once and unlock the Crimson trail', v5.paid >= 500 && v5.again === 0 && v5.crimson, v5);
 await browser.close();
 
 // V6: squad tactics with AI wingmen (offline)

@@ -17,11 +17,17 @@
 // {name} is replaced with the player's call sign.
 
 export const CAST = {
-  sen: { name: 'CAPT. RHEA SEN', role: 'Phoenix Command', color: '#2FB8A8', initials: 'RS', voice: { gender: 'female', pitch: 1.0, rate: 1.0 } },
-  falcon: { name: 'FALCON', role: 'Wingman', color: '#3D8BFF', initials: 'FA', voice: { gender: 'male', pitch: 1.2, rate: 1.1 } },
-  hawk: { name: 'HAWK', role: 'Wingman', color: '#7FB3FF', initials: 'HK', voice: { gender: 'male', pitch: 0.85, rate: 0.98 } },
-  wing: { name: 'WINGMATE', role: 'Squad comms', color: '#5AE6D7', initials: 'WM', voice: { gender: 'male', pitch: 1.05, rate: 1.12 } },
-  vex: { name: 'WARLORD VEX', role: 'Crimson Wing', color: '#FF4B4B', initials: 'KV', voice: { gender: 'male', pitch: 0.55, rate: 0.9 } },
+  sen: { name: 'CAPT. RHEA SEN', role: 'Phoenix Command', color: '#2FB8A8', initials: 'RS', chirp: 'chirpA', voice: { gender: 'female', pitch: 1.0, rate: 1.0 } },
+  falcon: { name: 'FALCON', role: 'Wingman', color: '#3D8BFF', initials: 'FA', chirp: 'chirpB', voice: { gender: 'male', pitch: 1.2, rate: 1.1 } },
+  hawk: { name: 'HAWK', role: 'Wingman', color: '#7FB3FF', initials: 'HK', chirp: 'chirpC', voice: { gender: 'male', pitch: 0.85, rate: 0.98 } },
+  wing: { name: 'WINGMATE', role: 'Squad comms', color: '#5AE6D7', initials: 'WM', chirp: 'chirpD', voice: { gender: 'male', pitch: 1.05, rate: 1.12 } },
+  vex: { name: 'WARLORD VEX', role: 'Crimson Wing', color: '#FF4B4B', initials: 'KV', chirp: 'chirpE', voice: { gender: 'male', pitch: 0.55, rate: 0.9 } },
+  // squad voices: every pilot in a battle sounds different (pitch, speed, voice and radio chirp)
+  you: { name: 'YOU', role: 'Flight lead', color: '#FFD24A', initials: 'YO', chirp: 'chirpYou', voice: { gender: 'male', pitch: 1.0, rate: 1.15, pick: 1 } },
+  viper: { name: 'VIPER', role: 'Wingman', color: '#9B7BFF', initials: 'VP', chirp: 'chirpD', voice: { gender: 'female', pitch: 1.25, rate: 1.12 } },
+  ghost: { name: 'GHOST', role: 'Wingman', color: '#B8C4D6', initials: 'GH', chirp: 'chirpC', voice: { gender: 'male', pitch: 0.72, rate: 0.95, pick: 2 } },
+  blaze: { name: 'BLAZE', role: 'Wingman', color: '#FF9B3D', initials: 'BZ', chirp: 'chirpB', voice: { gender: 'female', pitch: 0.95, rate: 1.2, pick: 1 } },
+  nova: { name: 'NOVA', role: 'Wingman', color: '#5AE6A0', initials: 'NV', chirp: 'chirpA', voice: { gender: 'male', pitch: 1.35, rate: 1.05, pick: 3 } },
 };
 
 // id -> { who, text }  (an array means: pick one at random)

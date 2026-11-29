@@ -58,9 +58,11 @@ export class BattleWorld {
     this.cfg = cfg;
     const size = SIZES[cfg.size] ? +cfg.size : 3;
     this.mode = { ...MODES.team, size, killTarget: SIZES[size].killTarget };
-    // Survival: you alone against waves that grow every ~22 s, until you go down (or last 10 minutes)
+    // Survival: you alone against numbered waves. 3 lives, a full repair between waves, a bonus life
+    // every 3 waves. Last 10 minutes (or as long as you can).
     if (cfg.mode === 'survival' && !cfg.net) this.mode = { ...MODES.team, id: 'survival', name: 'SURVIVAL', size: 1, foes: 7, killTarget: 1e9, survival: true };
     this._survDead = false;
+    this.surv = this.mode.survival ? { lives: 3, wave: 0, next: 3.5, active: false, cleared: 0, msgT: 0 } : null;
     this.map = MAPS[cfg.map] || MAPS.desert;
     this.diff = DIFFICULTY[cfg.difficulty] || DIFFICULTY.normal;
     this.vfx.reset(); this.bullets.reset(); this.missiles.reset(); this.flares.reset();
@@ -114,7 +116,7 @@ export class BattleWorld {
         const stats = { ...a.stats, ...(r.stats || {}) }; stats.speed *= BATTLE.PACE;
         const mine = i === this.sync.localIdx;
         const f = new Fighter({ team, name: mine ? 'YOU' : r.name, tag: mine ? 'YOU' : r.name, human: mine, remote: !mine, pi: mine ? 0 : 1,
-          artKind: 'p', artId: a.id, size: a.size, stats, guns: a.guns, skill: 1, turnMul: 1.12 });
+          artKind: 'p', artId: a.id, size: a.size, stats, guns: a.guns, skill: 1, turnMul: 1.3 * (g.save.data.settings.sensitivity || 1) });
         f.tagged = !mine;
         this.fighters.push(f); if (mine) this.humans.push(f);
         used[team]++;
@@ -126,7 +128,7 @@ export class BattleWorld {
       const stats = pi === 0 && !versus ? { ...g.upgrades.stats(a.id) } : { ...a.stats };
       stats.speed *= BATTLE.PACE;
       const f = new Fighter({ team, name: humans.length > 1 ? `PLAYER ${pi + 1}` : 'YOU', tag: humans.length > 1 ? `P${pi + 1}` : 'YOU',
-        human: true, pi, artKind: 'p', artId: a.id, size: a.size, stats, guns: a.guns, skill: 1, turnMul: 1.12 });
+        human: true, pi, artKind: 'p', artId: a.id, size: a.size, stats, guns: a.guns, skill: 1, turnMul: 1.3 * (g.save.data.settings.sensitivity || 1) });
       this.fighters.push(f); this.humans.push(f);
       used[team]++;
     });
@@ -156,9 +158,8 @@ export class BattleWorld {
     const slot = [0, 0];
     for (const f of this.fighters) { const p = this._spawnPoint(f.team, slot[f.team]++); f.spawn(p.x, p.y, p.a); f.invuln = 1.2; }
     if (this.mode.survival) {
-      // two foes from the start; the rest join one by one as reinforcements
-      let k = 0;
-      for (const f of this.fighters) if (f.team === 1) { if (k >= 2) { f.alive = false; f.respawnT = 20 + (k - 2) * 22; } k++; }
+      // foes wait off-map; each wave brings a bigger, sharper group
+      for (const f of this.fighters) if (f.team === 1) { f.alive = false; f.respawnT = 1e9; f.baseSkill = f.brain.skill; }
     }
   }
 
@@ -287,7 +288,13 @@ export class BattleWorld {
     if (this.sync && this.sync.host) this.sync.sendKill(f, src && src !== f && src.team !== f.team ? src : (f.lastHitBy && f.lastHitT < BATTLE.ASSIST_WINDOW && f.lastHitBy.team !== f.team ? f.lastHitBy : null), kind);
     f.alive = false; f.deaths++; f.streak = 0;
     f.respawnT = f.human || f.remote ? BATTLE.RESPAWN_HUMAN : BATTLE.RESPAWN_BOT;
-    if (this.mode.survival && f.human) { f.respawnT = 1e9; this._survDead = true; }
+    if (this.surv) {
+      if (f.human) {
+        const s = this.surv; s.lives--;
+        if (s.lives <= 0) { f.respawnT = 1e9; this._survDead = true; }
+        else { f.respawnT = BATTLE.RESPAWN_HUMAN; this.game.battleHud.banner('SHOT DOWN', s.lives === 1 ? 'LAST LIFE - make it count' : `${s.lives} lives left`, 2, true); }
+      } else if (f.team === 1) f.respawnT = 1e9;          // wave foes don't come back; the next wave does
+    }
     const v = this.vfx;
     v.explosionLarge(f.x, f.y, f.debris);
     v.explosionSmall(f.x + rand(-12, 12), f.y + rand(-12, 12));
@@ -413,7 +420,8 @@ export class BattleWorld {
           else this._end(this.score[0] > this.score[1] ? 0 : 1);
         }
       }
-      this.zone.update(dt);
+      // survival keeps a fixed arena: the waves are the pressure, not the zone
+      if (this.surv) this._waves(dt); else this.zone.update(dt);
       for (const ev of this.zone.events) { this._zoneEvent(ev); if (this.sync) this.sync.sendZone(ev); }
       this.zone.events.length = 0;
       const t = this.mode.killTarget;
@@ -537,6 +545,38 @@ export class BattleWorld {
     this._respawnAt(f, p.x, p.y, p.a);
     if (this.sync && this.sync.host) { if (f.remote) this.sync.rin = null; this.sync.sendRespawn(f); }
   }
+  _waves(dt) {
+    const s = this.surv, hud = this.game.battleHud, me = this.humans[0];
+    if (s.active) {
+      if (this.fighters.some((f) => f.team === 1 && f.alive)) return;
+      // wave cleared: repair, rearm, maybe a bonus life, then a breather
+      s.active = false; s.cleared++; s.next = 6;
+      const bonus = s.cleared % 3 === 0 && s.lives < 5;
+      if (bonus) s.lives++;
+      if (me.alive) { me.hp = me.maxHp; me.ammo = me.maxAmmo; me.missiles = me.maxMissiles; me.flares = BATTLE.FLARES; me.overheat = false; me.heat = 0; this.game.battleHud.up(me); }
+      hud.banner(`WAVE ${s.wave} CLEARED`, bonus ? 'Repaired, rearmed  +1 LIFE' : 'Repaired and rearmed', 2.4);
+      this.realAudio.sfx('allyScore');
+      this.game.radio.sayRaw('sen', bonus ? 'Outstanding. You earned a spare jet, keep going.' : ['Wave down. Catch your breath.', 'Clean work. More inbound.', 'Good kills. Reload, they are coming.'][s.cleared % 3], 'normal', 'PHOENIX COMMAND');
+      return;
+    }
+    if ((s.next -= dt) > 0) return;
+    // next wave: more jets, sharper pilots, from alternating sides
+    s.wave++; s.active = true;
+    const foes = this.fighters.filter((f) => f.team === 1);
+    const n = Math.min(foes.length, 1 + s.wave), skillUp = Math.min(0.35, (s.wave - 1) * 0.04);
+    const side = s.wave % 2 ? 0 : Math.PI;
+    foes.slice(0, n).forEach((f, i) => {
+      if (f.brain) f.brain.skill = Math.min(1, (f.baseSkill || f.brain.skill) + skillUp);
+      const a = side + (i - (n - 1) / 2) * 0.35, d = this.zone.r * 0.8;
+      const x = this.zone.cx + Math.cos(a) * d, y = this.zone.cy + Math.sin(a) * d;
+      this._respawnAt(f, x, y, Math.atan2(this.zone.cy - y, this.zone.cx - x));
+      f.invuln = 1;
+    });
+    hud.banner(`WAVE ${s.wave}`, `${n} hostile${n > 1 ? 's' : ''} inbound`, 2.2, s.wave % 5 === 0);
+    this.realAudio.sfx(s.wave % 5 === 0 ? 'enemyScore' : 'respawn');
+    if (s.wave === 1) this.game.radio.sayRaw('sen', 'Hostiles inbound. Three jets on standby for you. Survive.', 'normal', 'PHOENIX COMMAND');
+    else if (s.wave % 5 === 0) this.game.radio.sayRaw('vex', `Wave ${s.wave}. Let us see how long you last.`, 'normal', 'WARLORD VEX');
+  }
   _respawnAt(f, x, y, a) {
     f.spawn(x, y, a);
     this.vfx.ring(f.x, f.y, 10, 90, 0.5, TEAMS[f.team].rgb, 5);
@@ -564,13 +604,13 @@ export class BattleWorld {
     this.game.battleHud.showControls(false);
     const focus = this.humans[0].team, versus = false;
     const sv = this.mode.survival, svT = Math.floor(BATTLE.SURVIVAL_TIME - this.roundT);
-    const title = sv ? `SURVIVED ${Math.floor(svT / 60)}:${String(svT % 60).padStart(2, '0')}` : winner < 0 ? 'DRAW' : versus ? `${TEAMS[winner].name} TEAM WINS` : winner === focus ? 'VICTORY' : 'DEFEAT';
+    const title = sv ? `WAVE ${this.surv.wave} · ${Math.floor(svT / 60)}:${String(svT % 60).padStart(2, '0')}` : winner < 0 ? 'DRAW' : versus ? `${TEAMS[winner].name} TEAM WINS` : winner === focus ? 'VICTORY' : 'DEFEAT';
     this.game.battleHud.banner(title, `${TEAMS[0].name} ${this.score[0]}  -  ${this.score[1]} ${TEAMS[1].name}`, 3.2, winner >= 0 && winner !== focus && !versus);
     this.realAudio.sfx(winner === focus || versus ? 'win' : 'enemyScore');
     this.game.radio.clear(); this.say(winner === focus ? 'b.win' : 'b.lose', 'high');
     this.bullets.pool.clear();
     for (const m of this.missiles.pool.active) this.missiles.fizzle(m, this);
-    this.result = { winner, score: [...this.score], title, mode: sv ? 'survival' : 'team', orders: this.tactics.myOrders, online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: sv ? svT : BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
+    this.result = { winner, score: [...this.score], title, waves: sv ? this.surv.cleared : 0, mode: sv ? 'survival' : 'team', orders: this.tactics.myOrders, online: this.sync ? { mode: this.sync.mode, friend: (this.fighters[this.sync.remoteIdx] || {}).name, host: this.sync.host } : null, size: this.mode.size, map: this.map.name, mapId: this.map.id, difficulty: this.cfg.difficulty, challenge: this.cfg.challenge || null, time: sv ? svT : BATTLE.ROUND_TIME - this.roundT + (this.sudden ? BATTLE.SUDDEN_DEATH - this.suddenT : 0),
       board: this.fighters.map((f) => ({ name: f.name, tag: f.tag, team: f.team, human: f.human, pi: f.pi, kills: f.kills, deaths: f.deaths, assists: f.assists, dmg: Math.round(f.dmgDealt), best: f.best })) };
   }
 
@@ -751,7 +791,9 @@ export class BattleWorld {
     const n = this.split ? 2 : 1;
     for (let i = 0; i < n; i++) {
       const cam = this.cams[i], p = this._focusOf(this.humans[i]);
-      let tx = p.x + Math.cos(p.a) * 50, ty = p.y + Math.sin(p.a) * 50;
+      // look further ahead the faster you fly, so you see what you're heading into
+      const ahead = 70 + clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6) * 50;
+      let tx = p.x + Math.cos(p.a) * ahead, ty = p.y + Math.sin(p.a) * ahead;
       const lz = i === 0 && this.lockZ > 0.01 && this.tlkTgt ? this.lockZ : 0;
       if (lz) { tx += ((this.tlkTgt.x + p.x) / 2 - tx) * lz * 0.5; ty += ((this.tlkTgt.y + p.y) / 2 - ty) * lz * 0.5; }
       let z = (this.split ? 0.86 : 1) - (p.boosting ? 0.09 : 0) - clamp((p.speed - p.stats.speed) / p.stats.speed, 0, 0.5) * 0.08;

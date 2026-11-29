@@ -50,11 +50,14 @@ export class Radio {
   sayRaw(who, text, prio = 'low', label = '') {
     if (!CAST[who]) return;
     const now = performance.now() / 1000;
-    if (prio === 'low' && (this.cur || now - (this.rawAt || 0) < 1.2)) { if (this.cur && this.cur.raw) { /* replace stale chatter */ } else return; }
+    // low chatter waits its turn behind other squad calls, but never talks over a story line
+    if (prio === 'low' && this.cur && !this.cur.raw) return;
     this.rawAt = now;
     const item = { id: 'raw', key: 'raw', who, text: String(text).slice(0, 80), p: PRIO[prio], raw: true, label };
-    if (this.cur && this.cur.raw) { this._stopVoice(); this.cur = null; this.queue.unshift(item); return; }
-    this.queue.push(item); this.queue.sort((a, b) => b.p - a.p); if (this.queue.length > 3) this.queue.length = 3;
+    // a more urgent call cuts in; same-priority calls queue up so nobody gets cut off mid-word
+    if (this.cur && this.cur.raw && item.p > this.cur.p) { this._stopVoice(); this.cur = null; this.queue.unshift(item); return; }
+    this.queue = this.queue.filter((q) => !(q.raw && q.p < PRIO.normal && item.p >= PRIO.normal) || q.who === who);
+    this.queue.push(item); this.queue.sort((a, b) => b.p - a.p); if (this.queue.length > 4) this.queue.length = 4;
   }
   _name() { return (this.game.save.data.battle && this.game.save.data.battle.name) || 'Ember'; }
 
@@ -71,8 +74,8 @@ export class Radio {
       this.el.classList.toggle('talk', n < c.text.length || !!c.speaking);
       if (c.t >= c.dur && (!c.speaking || c.t > c.dur + 4)) {
         this.el.classList.remove('on');
-        this.game.audio.sfx('radioOff');
-        this.cur = null; this.gap = 2;
+        this.game.audio.sfx('radioOff'); this.game.audio.setRadioHiss && this.game.audio.setRadioHiss(false);
+        this.cur = null; this.gap = c.raw ? 0.15 : 2;
       }
       return;
     }
@@ -94,8 +97,9 @@ export class Radio {
     this.el.classList.toggle('enemy', item.who === 'vex');
     this.textEl.textContent = '';
     this.el.classList.remove('on'); void this.el.offsetWidth; this.el.classList.add('on');
-    this.game.audio.sfx('radioOn');
+    this.game.audio.sfx(who.chirp || 'radioOn');
     if (!this.enabled) return;
+    if (this.game.audio.setRadioHiss) this.game.audio.setRadioHiss(true);
     const file = VOICE_FILES[item.key] || VOICE_FILES[item.id];
     if (file) {
       try {
@@ -119,7 +123,9 @@ export class Radio {
       const pool = this.voices;
       const female = pool.find((x) => /female|samantha|victoria|zira|karen|moira|tessa|fiona|serena|google uk english female/i.test(x.name));
       const male = pool.find((x) => /male|daniel|alex|fred|david|google uk english male|arthur|rishi/i.test(x.name) && !/female/i.test(x.name));
-      u.voice = (v.gender === 'female' ? female : male) || pool[0] || null;
+      // different pilots get different system voices where the browser has several
+      const same = pool.filter((x) => (v.gender === 'female' ? /female|samantha|victoria|zira|karen|moira|tessa|fiona|serena/i : /male|daniel|alex|fred|david|arthur|rishi|george|james/i).test(x.name) && (v.gender === 'female' || !/female/i.test(x.name)));
+      u.voice = (v.pick && same.length > 1 ? same[v.pick % same.length] : (v.gender === 'female' ? female : male)) || pool[v.pick ? v.pick % Math.max(1, pool.length) : 0] || null;
       u.pitch = v.pitch; u.rate = v.rate;
       u.volume = Math.min(1, (this.game.save.data.settings.sfx || 0.8) * 1.1);
       item.speaking = true;
@@ -128,6 +134,7 @@ export class Radio {
     } catch (_) { item.speaking = false; }
   }
   _stopVoice() {
+    if (this.game.audio.setRadioHiss) this.game.audio.setRadioHiss(false);
     try { if (this.audioEl) { this.audioEl.pause(); this.audioEl = null; } } catch (_) {}
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
   }

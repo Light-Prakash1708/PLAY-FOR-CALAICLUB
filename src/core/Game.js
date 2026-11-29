@@ -258,12 +258,15 @@ export class Game {
     if (!me) return null;
     const won = r.winner >= 0 && r.winner === me.team, draw = r.winner < 0;
     const survival = r.mode === 'survival';
-    let coins = survival ? me.kills * 25 + Math.floor(r.time / 10) * 10 : me.kills * 20 + me.assists * 8 + (won ? 120 : draw ? 50 : 30);
+    let coins = survival ? me.kills * 25 + Math.floor(r.time / 10) * 10 + (r.waves || 0) * 40 : me.kills * 20 + me.assists * 8 + (won ? 120 : draw ? 50 : 30);
     if (r.online) coins = Math.round(coins * 1.25);              // squad bonus: flying with a friend pays more
     d.stats.orders += r.orders || 0;
     const bond = this.ui.battle.online.record(r, won);
     if (bond) setTimeout(() => this.ui.toast(bond, 'good'), 900);
-    if (survival) d.battle.survivalBest = Math.max(d.battle.survivalBest, Math.floor(r.time));
+    if (survival) {
+      d.battle.survivalBest = Math.max(d.battle.survivalBest, Math.floor(r.time));
+      if ((r.waves || 0) > (d.battle.survivalWave || 0)) { d.battle.survivalWave = r.waves; r.newBestWave = true; }
+    }
     d.coins = Math.min(9999999, d.coins + coins);
     d.stats.kills += me.kills;
     d.stats.xp += me.kills * 25 + (won ? 80 : 20);

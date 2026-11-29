@@ -19,6 +19,17 @@ export const COMMS = [
   { id: 'omw', key: '8', label: 'ON MY WAY', short: 'OMW', say: 'On my way!' },
   { id: 'ping', key: 'G', label: 'PING TARGET', short: 'PING', say: 'Enemy marked!' },
 ];
+// each pilot gets their own voice: named wingmen keep theirs, everyone else is spread over the squad voices
+const SQUAD_VOICES = ['viper', 'ghost', 'blaze', 'nova'];
+export function voiceFor(f) {
+  if (!f) return 'wing';
+  if (f.human && !f.remote) return 'you';
+  const tag = String(f.tag || f.name || '');
+  if (/FALCON/i.test(tag)) return 'falcon';
+  if (/HAWK/i.test(tag)) return 'hawk';
+  let h = 0; for (let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) | 0;
+  return SQUAD_VOICES[Math.abs(h) % SQUAD_VOICES.length];
+}
 export const COMMS_BY_ID = Object.fromEntries(COMMS.map((c) => [c.id, c]));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const cleanChat = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -68,13 +79,19 @@ export class Tactics {
         if (w.over || !w.running) return;
         const line = c.ack[(Math.random() * c.ack.length) | 0];
         this.add(bot.tag, line, TEAMS[bot.team].rgb, false);
-        if (w.game.radio && mine) w.game.radio.sayRaw(/FALCON/i.test(bot.tag) ? 'falcon' : 'hawk', line, 'low', bot.tag);
+        if (w.game.radio && mine) w.game.radio.sayRaw(voiceFor(bot), line, 'normal', bot.tag);
       }, 650);
       for (const b of this.wingmen) if (b.alive) w.vfx.ring(b.x, b.y, 8, 40, 0.4, TEAMS[b.team].rgb, 3);
     }
-    w.realAudio.sfx(c.order ? 'order' : 'comm', 0.7);
-    // a received line is voiced over the radio, so you hear your friend's call without reading it
-    if (fromNet && w.game.radio && (friendly || !c.order)) w.game.radio.sayRaw('wing', c.say, 'low', f.tag);
+    // every command has its own sound, so you know what was called without looking
+    w.realAudio.sfx('c_' + id);
+    w.vibrate && w.vibrate(c.order ? [18, 30, 18] : 14);
+    // the call goes out over the radio in the caller's own voice: yours when you press it,
+    // your friend's (a different voice) when it arrives over the network
+    if (w.game.radio && (friendly || !c.order)) {
+      if (mine && !fromNet) w.game.radio.sayRaw('you', c.say, 'normal', (w.game.save.data.battle.name || 'YOU').toUpperCase());
+      else if (fromNet) w.game.radio.sayRaw(f.remote ? 'wing' : voiceFor(f), c.say, 'normal', f.tag);
+    }
     if (mine) { if (c.order) this.myOrders++; w.game.analytics.track('squad_comm', { id, online: !!w.sync }); }
     return true;
   }
@@ -83,7 +100,8 @@ export class Tactics {
     if (!text || !f) return false;
     if (!fromNet) { if (this.chatT > 0) return false; this.chatT = 1; if (w.sync) w.sync.net.send({ t: 'ct', from: w.fighters.indexOf(f), text }); }
     this.add(f.human ? 'YOU' : f.tag, text, TEAMS[f.team].rgb, f.human);
-    w.realAudio.sfx('comm', 0.6);
+    w.realAudio.sfx(f.human ? 'chirpYou' : 'comm');
+    if (fromNet && w.game.radio) w.game.radio.sayRaw('wing', text, 'normal', f.tag);
     return true;
   }
   /** Teammate saved you (or you saved them): a big social moment. */

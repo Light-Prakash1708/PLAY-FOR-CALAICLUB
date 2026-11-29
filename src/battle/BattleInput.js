@@ -47,8 +47,9 @@ export class BattleInput {
     let m = Math.hypot(x, y);
     if (m > 1) { x /= m; y /= m; m = 1; }
     cmd.mx = x; cmd.my = y;
-    if (m < 0.12) { cmd.steer = false; cmd.throttle = 0.5; }
-    else { cmd.steer = true; cmd.angle = Math.atan2(y, x); cmd.throttle = Math.max(0.55, m); }
+    if (m < 0.06) { cmd.steer = false; cmd.throttle = 0.5; }
+    // like the campaign: a light push = slower, tighter turns; full push = full speed
+    else { cmd.steer = true; cmd.angle = Math.atan2(y, x); cmd.throttle = Math.max(0.3, m); }
     // fire: keyboard toggle is edge-triggered through the one-shot below
     const keyFire = held.has('fire');
     if (this.fireMode === 'toggle') {

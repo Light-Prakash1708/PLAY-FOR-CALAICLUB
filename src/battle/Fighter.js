@@ -55,7 +55,13 @@ export class Fighter {
     const st = this.stats;
     let want = cmd.steer ? cmd.angle : this.a;
     // the battleground has a hard edge: aircraft are herded back toward the middle
-    if (this.x * this.x + this.y * this.y > BATTLE.MAP_R * BATTLE.MAP_R) want = Math.atan2(-this.y, -this.x);
+    // soft edge: past the map radius the nose is pulled home, gently at first and firmly further out,
+    // so you can still fight near the boundary instead of being yanked around
+    const r2 = this.x * this.x + this.y * this.y, R = BATTLE.MAP_R;
+    if (r2 > R * R) {
+      const over = Math.min(1, (Math.sqrt(r2) - R) / 260), home = Math.atan2(-this.y, -this.x);
+      want = want + angDiff(want, home) * (0.35 + over * 0.65);
+    }
     const diff = angDiff(this.a, want);
     if (this.boostT > 0) this.boostT -= dt;
     if (this.boostCd > 0) this.boostCd -= dt;

@@ -39,7 +39,7 @@ export function defaultSave() {
     meta: defaultMeta(),
   };
 }
-const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'top' } });
+const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, survivalWave: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'top' } });
 /** Progression and cosmetics (v2). Earned items only: premium entitlements are never stored here. */
 export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true, squad: [], avatar: null, profileSet: false });
 
@@ -91,7 +91,7 @@ export function validateSave(raw) {
   d.stats = { xp: int(st.xp, 0), kills: int(st.kills, 0), starsCollected: int(st.starsCollected, 0), missions: int(st.missions, 0), orders: int(st.orders, 0) };
   d.tutorialDone = !!raw.tutorialDone;
   const b = raw.battle || {}, bc = b.cfg || {};
-  d.battle = { played: int(b.played, 0), wins: int(b.wins, 0), best: int(b.best, 0, 0, 999), survivalBest: int(b.survivalBest, 0, 0, 36000),
+  d.battle = { played: int(b.played, 0), wins: int(b.wins, 0), best: int(b.best, 0, 0, 999), survivalBest: int(b.survivalBest, 0, 0, 36000), survivalWave: int(b.survivalWave, 0, 0, 999),
     name: typeof b.name === 'string' ? b.name.replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 12) : '',
     cfg: { mode: bc.mode === 'survival' ? 'survival' : 'team', map: MAP_IDS.includes(bc.map) ? bc.map : 'desert',
       difficulty: ['easy', 'normal', 'hard'].includes(bc.difficulty) ? bc.difficulty : 'normal',

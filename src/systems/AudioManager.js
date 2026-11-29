@@ -113,6 +113,11 @@ export class AudioManager {
       const stormLp = ctx.createBiquadFilter(); stormLp.type = 'lowpass'; stormLp.frequency.value = 260;
       this.stormGain = ctx.createGain(); this.stormGain.gain.value = 0;
       storm.connect(stormLp); stormLp.connect(this.stormGain); this.stormGain.connect(this.sfxBus); storm.start();
+      // radio hiss: a thin band of static under every voice line, so speech sounds like it's over the radio
+      const hiss = ctx.createBufferSource(); hiss.buffer = this.noise; hiss.loop = true;
+      const hbp = ctx.createBiquadFilter(); hbp.type = 'bandpass'; hbp.frequency.value = 2600; hbp.Q.value = 0.9;
+      this.hissGain = ctx.createGain(); this.hissGain.gain.value = 0;
+      hiss.connect(hbp); hbp.connect(this.hissGain); this.hissGain.connect(this.sfxBus); hiss.start();
       this.timer = setInterval(() => this._schedule(), 50);
       if (this.wanted) { const w = this.wanted; this.wanted = null; this.playMusic(w); }
     } catch (e) { this.ctx = null; }
@@ -184,6 +189,10 @@ export class AudioManager {
     this.engBp.frequency.setTargetAtTime(700 + level * 900 + (boost ? 1400 : 0), t, 0.15);
   }
   /** 0..1 rumble of the zone storm wall. */
+  setRadioHiss(on) {
+    if (!this.ctx || !this.hissGain) return;
+    this.hissGain.gain.setTargetAtTime(on && !this.paused ? 0.045 : 0, this.ctx.currentTime, 0.04);
+  }
   setStorm(v) {
     if (!this.ctx) return;
     this.stormGain.gain.setTargetAtTime(this.paused ? 0 : clamp(v, 0, 1) * 0.35, this.ctx.currentTime, 0.2);
@@ -347,6 +356,23 @@ const SFX = {
   // squad comms: two-tone push-to-talk chirp over a burst of band-limited static
   comm: { min: 0.12, play: (a, t, d) => { a._noise(t, 0.16, 0.06, d, 'bandpass', 2200, 1400); a._tone('square', 1320, t, 0.05, 0.035, d, 4000); a._tone('square', 990, t + 0.06, 0.06, 0.03, d, 4000); } },
   order: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.1, 0.05, d, 'bandpass', 2600, 1800); a._tone('square', 880, t, 0.05, 0.035, d, 4000); a._tone('square', 1320, t + 0.06, 0.05, 0.035, d, 4000); a._tone('square', 1760, t + 0.12, 0.07, 0.03, d, 4000); } },
+  // a different radio chirp per speaker, so you can tell who is talking before you read the name
+  chirpA: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.08, 0.08, d, 'bandpass', 2400, 1800); a._tone('square', 1500, t + 0.02, 0.05, 0.05, d, 5000); a._tone('square', 2000, t + 0.08, 0.05, 0.045, d, 5000); } },
+  chirpB: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.08, 0.08, d, 'bandpass', 2000, 1400); a._tone('square', 2100, t + 0.02, 0.05, 0.05, d, 5000); a._tone('square', 1400, t + 0.08, 0.06, 0.045, d, 5000); } },
+  chirpC: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.1, 0.09, d, 'bandpass', 1800, 1200); a._tone('triangle', 1100, t + 0.02, 0.12, 0.07, d, 4000, 1700); } },
+  chirpD: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.08, 0.08, d, 'bandpass', 2800, 2000); for (let i = 0; i < 3; i++) a._tone('square', 1700, t + 0.02 + i * 0.05, 0.03, 0.045, d, 5000); } },
+  chirpE: { min: 0.15, play: (a, t, d) => { a._noise(t, 0.12, 0.1, d, 'bandpass', 1500, 900); a._tone('sawtooth', 700, t + 0.02, 0.14, 0.05, d, 2600, 450); } },
+  chirpYou: { min: 0.12, play: (a, t, d) => { a._noise(t, 0.06, 0.07, d, 'bandpass', 3000, 2200); a._tone('sine', 1250, t + 0.01, 0.07, 0.08, d, 0, 1600); } },
+  // one sound per squad command, so every button is recognisable by ear
+  c_focus: { min: 0.15, play: (a, t, d) => { a._tone('square', 660, t, 0.06, 0.08, d, 3500); a._tone('square', 990, t + 0.07, 0.06, 0.08, d, 3500); a._tone('square', 1320, t + 0.14, 0.1, 0.08, d, 3500); a._noise(t, 0.08, 0.05, d, 'bandpass', 2400, 1600); } },
+  c_cover: { min: 0.15, play: (a, t, d) => { a._tone('triangle', 520, t, 0.2, 0.12, d, 3000, 780); a._tone('triangle', 780, t + 0.12, 0.18, 0.1, d, 3000, 520); } },
+  c_form: { min: 0.15, play: (a, t, d) => { for (let i = 0; i < 3; i++) a._tone('sine', [784, 988, 1175][i], t + i * 0.035, 0.28, 0.08, d); } },
+  c_free: { min: 0.15, play: (a, t, d) => { a._tone('sawtooth', 300, t, 0.22, 0.09, d, 2600, 900); a._noise(t + 0.05, 0.15, 0.08, d, 'highpass', 1800); } },
+  c_nice: { min: 0.15, play: (a, t, d) => { a._tone('sine', 1047, t, 0.09, 0.1, d); a._tone('sine', 1568, t + 0.08, 0.16, 0.1, d); } },
+  c_thanks: { min: 0.15, play: (a, t, d) => { a._tone('triangle', 880, t, 0.12, 0.1, d); a._tone('triangle', 660, t + 0.1, 0.18, 0.09, d); } },
+  c_help: { min: 0.15, play: (a, t, d) => { for (let i = 0; i < 3; i++) { a._tone('square', 1200, t + i * 0.14, 0.07, 0.07, d, 4000); a._tone('square', 900, t + i * 0.14 + 0.07, 0.07, 0.07, d, 4000); } } },
+  c_omw: { min: 0.15, play: (a, t, d) => { a._tone('sawtooth', 400, t, 0.25, 0.07, d, 2400, 1100); a._tone('sine', 1100, t + 0.22, 0.08, 0.08, d); } },
+  c_ping: { min: 0.12, play: (a, t, d) => { a._tone('sine', 1760, t, 0.22, 0.11, d, 0, 1700); a._tone('sine', 2637, t + 0.02, 0.18, 0.05, d); } },
   radioOff: { min: 0.2, play: (a, t, d) => { a._noise(t, 0.12, 0.06, d, 'bandpass', 1600, 900); } },
   shieldUp: { min: 0.3, play: (a, t, d) => { a._tone('sine', 300, t, 0.5, 0.2, d, 0, 900); a._tone('triangle', 600, t + 0.05, 0.45, 0.12, d, 0, 1800); a._noise(t, 0.4, 0.12, d, 'bandpass', 1200, 4000); } },
   shieldDown: { min: 0.3, play: (a, t, d) => { a._tone('sine', 700, t, 0.35, 0.14, d, 0, 180); a._noise(t, 0.25, 0.08, d, 'bandpass', 2000, 400); } },

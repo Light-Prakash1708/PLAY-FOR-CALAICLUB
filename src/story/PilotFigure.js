@@ -7,6 +7,11 @@ const LOOKS = {
   falcon: { skin: '#F2C9A6', skinD: '#D9A985', helmet: '#7A4A2A', helmetD: '#5A3520', jacket: '#6B3E26', jacketD: '#4E2C1B', collar: '#EDE4D3', goggles: 'up', lens: '#9FE3FF', extra: 'grin', badge: '#3D8BFF' },
   hawk: { skin: '#D9A27A', skinD: '#B98560', helmet: '#4F5B3A', helmetD: '#3A4429', jacket: '#5A4A32', jacketD: '#40341F', collar: '#D8D2C2', goggles: 'down', lens: '#3C6E58', extra: 'mustache', badge: '#7FB3FF' },
   wing: { skin: '#E0B38E', skinD: '#C29470', helmet: '#1F7A80', helmetD: '#145A5F', jacket: '#2F4A5C', jacketD: '#1F3442', collar: '#E9E2D2', goggles: 'up', lens: '#9FE3FF', extra: 'headset', badge: '#5AE6D7' },
+  you: { skin: '#E8B98F', skinD: '#C9996F', helmet: '#B8902A', helmetD: '#8A6A1A', jacket: '#3A3F4A', jacketD: '#262A32', collar: '#E9E2D2', goggles: 'up', lens: '#FFE38A', extra: 'headset', badge: '#FFD24A' },
+  viper: { skin: '#D6A07C', skinD: '#B6825F', helmet: '#4A2E7A', helmetD: '#331F57', jacket: '#2C2440', jacketD: '#1C1729', collar: '#E2DCEF', goggles: 'down', lens: '#B49BFF', extra: 'headset', hair: '#1A1020', badge: '#9B7BFF' },
+  ghost: { skin: '#E6CDB8', skinD: '#C8AE98', helmet: '#5C6878', helmetD: '#434D59', jacket: '#3B4250', jacketD: '#282D37', collar: '#D8DCE2', goggles: 'down', lens: '#DDE6F2', extra: 'scar', badge: '#B8C4D6' },
+  blaze: { skin: '#B97A55', skinD: '#985F3E', helmet: '#A3461A', helmetD: '#7A3311', jacket: '#4A2C1E', jacketD: '#331E14', collar: '#EDE0D0', goggles: 'up', lens: '#FFC27A', extra: 'grin', hair: '#2A140C', badge: '#FF9B3D' },
+  nova: { skin: '#F0CFB0', skinD: '#D4AF8E', helmet: '#1E6E4E', helmetD: '#134D36', jacket: '#24443A', jacketD: '#172E27', collar: '#E2EEE8', goggles: 'up', lens: '#8AF2C4', extra: 'grin', badge: '#5AE6A0' },
   vex: { skin: '#D7C0B0', skinD: '#B49B8A', helmet: '#3A1418', helmetD: '#250A0D', jacket: '#2A2226', jacketD: '#18131A', collar: '#6B1A20', goggles: 'down', lens: '#FF3B3B', extra: 'scar', badge: '#FF4B4B' },
 };
 
