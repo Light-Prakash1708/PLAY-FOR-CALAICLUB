@@ -19,3 +19,18 @@
 Build one mission-specific mechanic: **M9 Last Defence → "defend the city radar"**. Add a `defend` objective type in `LevelManager` with an installation entity that has health. Enemies target it, and the mission fails if it falls. Show its health on the HUD, then add a qa check.
 
 After that: per-mission landmarks, the comms tutorial tip, gamepad comms, and the portal build flag.
+
+## Update (later on 2026-11-29)
+
+- **Boss fight redesign:**
+  - A compact segmented health bar with phase ticks, a damage trail and a status label.
+  - Big attacks are telegraphed with a charge ring and a tone.
+  - After a big attack the boss vents for 2.4–2.8 s and takes **2x damage**.
+  - During phase changes the boss shows an armour shell.
+  - Test: `tools/qa/boss.mjs`.
+- **Pilot profile:** a call-sign generator with suggestions, an avatar editor (skin, helmet, jacket, lens, badge, goggles, extras, helmet wing), a profile chip on the menu, and your avatar shown to online friends. First-time players get a setup prompt. Test: `tools/qa/profile.mjs`.
+- **Comms:** now usable while respawning.
+- **Deployment blocker:**
+  - Vercel project `sky-strike` has only one production deployment, made from branch `fixes-v8.1` (v8.1). It doesn't redeploy when `main` changes.
+  - My attempt to trigger a production deploy was blocked by the session's safety check.
+  - To fix: in Vercel, go to sky-strike → Settings → Git, connect the repo and set Production Branch = `main`. Or open Deployments → Create Deployment → `main`.
