@@ -1,7 +1,7 @@
 // Bundles the modular source into one self-contained HTML file
 // (dist/sky-strike.html) that runs by double-click, with fonts inlined.
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
 
 const res = await build({ entryPoints: ['main.js'], bundle: true, format: 'iife', minify: true, write: false, target: 'es2019' });
 let css = readFileSync('style.css', 'utf8');
@@ -23,6 +23,7 @@ console.log('dist/sky-strike.html', (html.length / 1024).toFixed(0) + ' KB');
 
 // dist/app: the same game as an installable web app (manifest + offline cache + icons).
 // Upload this folder to any HTTPS host, or point Capacitor at it to build an APK.
+rmSync('dist/app', { recursive: true, force: true });    // start clean so deleted pages never linger
 mkdirSync('dist/app/assets/icons', { recursive: true });
 const pwa = html
   .replace('<title>SKY STRIKE</title>', '<title>SKY STRIKE</title>\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="assets/icons/icon-192.png">')
