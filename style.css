@@ -766,7 +766,6 @@ input[type=range]::-moz-range-thumb { width: 1em; height: 1em; border-radius: 50
 @keyframes cmin { from { opacity: 0; transform: translateX(-.6em); } }
 .bt-order { position: absolute; top: calc(var(--sat, 0px) + 6.5em); left: 50%; transform: translateX(-50%); font: 400 .8em "Bebas Neue", Impact, sans-serif; letter-spacing: .08em; color: #9BE8FF; background: rgba(10,22,32,.6); padding: .15em .7em; border-radius: 1em; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; }
 .bt-order.on { opacity: 1; }
-.bt-commsbtn { position: absolute; right: calc(var(--sar, 0px) + .6em); top: calc(var(--sat, 0px) + 11.4em); font: 400 .8em "Bebas Neue", Impact, sans-serif; letter-spacing: .06em; color: #fff; background: rgba(10,22,32,.62); border: .12em solid rgba(255,255,255,.35); border-radius: .6em; padding: .35em .7em; z-index: 7; cursor: pointer; }
 .bt-wheel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.95); display: grid; grid-template-columns: 1fr 1fr; gap: .4em; width: min(26em, 92vw); padding: .7em; border-radius: 1em; background: rgba(10,22,32,.86); box-shadow: 0 .5em 2em rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 30; }
 .bt-wheel.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
 .bt-wheel button { font: 400 .95em "Bebas Neue", Impact, sans-serif; letter-spacing: .05em; color: #fff; background: rgba(255,255,255,.08); border: .1em solid rgba(255,255,255,.18); border-radius: .55em; padding: .6em .5em; text-align: left; display: flex; gap: .5em; align-items: center; cursor: pointer; }
@@ -851,10 +850,6 @@ button.profile { border: 0; font: inherit; color: inherit; cursor: pointer; posi
 .on-fav svg { width: 100%; height: 100%; }
 .gear-btn { width: 2.4em; height: 2.4em; border-radius: 50%; border: 0; background: rgba(255,255,255,.92); box-shadow: 0 .12em 0 rgba(74,46,34,.1); display: grid; place-items: center; cursor: pointer; color: var(--ink); flex: none; }
 .gear-btn svg { width: 1.2em; height: 1.2em; }
-.bt-micbtn { position: absolute; right: calc(var(--sar, 0px) + .6em); top: calc(var(--sat, 0px) + 13.6em); display: flex; align-items: center; gap: .35em; font: 400 .8em "Bebas Neue", Impact, sans-serif; letter-spacing: .06em; color: #fff; background: rgba(10,22,32,.62); border: .12em solid rgba(255,255,255,.35); border-radius: .6em; padding: .35em .7em; z-index: 7; cursor: pointer; }
-.bt-micbtn i { width: .6em; height: .6em; border-radius: 50%; background: #9aa5ae; }
-.bt-micbtn.on { border-color: #5AE6D7; }
-.bt-micbtn.on i { background: #FF4B4B; box-shadow: 0 0 0 .2em rgba(255,75,75,.3); animation: onpulse 1.2s infinite; }
 .bt-heard { position: absolute; left: 50%; top: calc(var(--sat, 0px) + 8.2em); transform: translateX(-50%); font-size: .72em; color: #fff; background: rgba(10,22,32,.75); padding: .3em .8em; border-radius: 1em; opacity: 0; pointer-events: none; white-space: nowrap; z-index: 6; }
 .bt-heard.on { animation: heard 3.2s ease-out forwards; }
 @keyframes heard { 0% { opacity: 0; } 8%, 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -957,14 +952,61 @@ button.profile { border: 0; font: inherit; color: inherit; cursor: pointer; posi
 #s-battle.chase::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(6,8,16,0.35), rgba(6,8,16,0) 14%, rgba(6,8,16,0) 86%, rgba(6,8,16,0.3)); z-index: 0; }
 @media (prefers-reduced-motion: reduce) { #s-bresult .bres, #s-bresult .res-title, .bres-me div { animation: none; } }
 /* fire-mode toggle (top-right column, under COMMS / VOICE) */
-.bt-firebtn { position: absolute; right: calc(var(--sar, 0px) + .6em); top: calc(var(--sat, 0px) + 15.8em); display: flex; align-items: center; gap: .35em; font: 400 .8em "Bebas Neue", Impact, sans-serif; letter-spacing: .06em; color: #fff; background: rgba(10,22,32,.62); border: .12em solid rgba(255,255,255,.35); border-radius: .6em; padding: .35em .7em; z-index: 7; cursor: pointer; pointer-events: auto; }
-.bt-firebtn i { width: .6em; height: .6em; border-radius: 50%; background: #9aa5ae; }
-.bt-firebtn.on { border-color: #FF8A5A; } .bt-firebtn.on i { background: #FF5A3A; box-shadow: 0 0 0 .2em rgba(255,90,58,.3); }
 /* survival is solo: no squad comms */
-#s-battle.solo .bt-commsbtn, #s-battle.solo .bt-micbtn, #s-battle.solo .bt-order, #s-battle.solo .bt-wheel { display: none !important; }
-#s-battle.solo .bt-firebtn { top: calc(var(--sat, 0px) + 11.4em); }
-#s-battle.over .bt-firebtn, #s-battle.intro .bt-firebtn { opacity: 0; pointer-events: none; }
+#s-battle.solo .dk.js-commsbtn, #s-battle.solo .dk.js-mic, #s-battle.solo .bt-order, #s-battle.solo .bt-wheel { display: none !important; }
 /* keyboard players also get the buttons: smaller, with their key on each */
 #s-battle:not(.touch) .bt-acts { font-size: 0.82em; }
 .act .kb { position: absolute; bottom: -0.55em; left: 50%; transform: translateX(-50%); font: 400 0.62em "Bebas Neue", Impact, sans-serif; letter-spacing: .05em; background: rgba(10,12,24,.75); color: #fff; border-radius: .35em; padding: .05em .4em 0; white-space: nowrap; pointer-events: none; }
 #s-battle.touch .act .kb { display: none; }
+/* ---- right-hand dock under the radar: comms, voice, fire mode (one tidy bar, radar-width) ---- */
+.bt-dock { position: absolute; top: calc(var(--sat) + 9.9em); right: 0.6em; width: 6em; display: flex; gap: 0.2em; padding: 0.2em; border-radius: 0.8em; background: rgba(10, 14, 26, 0.55); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(4px); pointer-events: auto; z-index: 7; }
+.bt-dock .dk { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.08em; padding: 0.28em 0 0.2em; border-radius: 0.6em; color: #fff; background: transparent; border: 0; cursor: pointer; transition: background 0.15s, transform 0.08s; }
+.bt-dock .dk:active { transform: scale(0.92); }
+.bt-dock .dk:hover { background: rgba(255, 255, 255, 0.08); }
+.bt-dock .dk svg { font-size: 0.95em; }
+.bt-dock .dk em { font: normal 400 0.48em "Bebas Neue", Impact, sans-serif; letter-spacing: 0.08em; opacity: 0.8; white-space: nowrap; }
+.bt-dock .js-mic i { position: absolute; top: 0.3em; right: 22%; width: 0.38em; height: 0.38em; border-radius: 50%; background: transparent; }
+.bt-dock .js-mic.on { background: rgba(255, 75, 75, 0.18); }
+.bt-dock .js-mic.on i { background: #FF4B4B; box-shadow: 0 0 0 0.15em rgba(255, 75, 75, 0.35); animation: onpulse 1.2s infinite; }
+.bt-dock .fm.on { background: rgba(255, 90, 58, 0.22); }
+.bt-dock .fm.on svg { color: #FFB199; }
+.bt-dock .fm.on em { color: #FFD0C2; opacity: 1; }
+.bt-wheel.on ~ .bt-dock .js-commsbtn, .bt-dock .js-commsbtn.open { background: rgba(90, 230, 215, 0.2); }
+#s-battle.solo .bt-dock .fm { flex-direction: row; justify-content: center; gap: 0.35em; padding: 0.4em 0; }
+#s-battle.solo .bt-dock .fm em { font-size: 0.6em; }
+#s-battle.over .bt-dock, #s-battle.intro .bt-dock { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+#app.land .bt-dock { top: calc(var(--sat) + 11.3em); width: 7.4em; }
+.bt-feed { top: calc(var(--sat) + 12.9em); }
+#app.land .bt-feed { top: calc(var(--sat) + 14.4em); }
+/* phones: radar and dock grow together so the dock buttons are thumb-sized and still line up */
+#s-battle.touch .bt-map { width: 7em; height: 7em; }
+#s-battle.touch .bt-dock { top: calc(var(--sat) + 10.8em); width: 7em; gap: 0.25em; }
+#s-battle.touch .bt-dock .dk { padding: 0.45em 0 0.3em; }
+#s-battle.touch .bt-dock .dk svg { font-size: 1.15em; }
+#s-battle.touch .bt-dock .dk em { font-size: 0.56em; }
+#s-battle.touch .bt-feed { top: calc(var(--sat) + 14.6em); }
+#app.land #s-battle.touch .bt-map { width: 7.4em; height: 7.4em; }
+#app.land #s-battle.touch .bt-dock { top: calc(var(--sat) + 11.3em); width: 7.4em; }
+/* ---- pause: same dark debrief look as the results ---- */
+.bpp { background: linear-gradient(180deg, rgba(14,20,36,0.95), rgba(8,10,20,0.97)) !important; color: #EEF2FA; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 1.4em 3em rgba(0,0,0,0.55); animation: bres-in 0.35s cubic-bezier(.2,.9,.3,1.2) both; }
+.bpp .kicker { color: rgba(255,255,255,0.55); }
+.bpp .res-title { color: #fff; text-shadow: 0 0 0.4em rgba(120,180,255,0.5); }
+.bpp .js-bpo { color: rgba(255,255,255,0.6) !important; }
+.bpp-btns { display: flex; flex-direction: column; gap: 0.6em; margin-top: 0.9em; }
+.bpp .btn.white { background: rgba(255,255,255,0.1); color: #fff; box-shadow: 0 0.2em 0 rgba(0,0,0,0.4); }
+
+/* ---- phones held sideways (short landscape): smaller controls, two-column menus ---- */
+#app.land.short .bt-ctl { font-size: 0.84em; }
+#app.land.short .bt-ctl .joy-zone { width: 45%; height: 80%; }
+#app.land.short .bpp { max-width: 30em !important; }
+#app.land.short .bpp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; margin-top: 0.6em; }
+#app.land.short .bpp-btns .btn:first-child { grid-column: 1 / -1; }
+#app.land.short #s-bresult .bres { max-width: 46em !important; display: grid; grid-template-columns: 1fr 1.15fr; column-gap: 1.1em; align-items: start; padding-top: 0.8em; padding-bottom: 0.8em; }
+#app.land.short #s-bresult .bres > * { grid-column: 1; }
+#app.land.short #s-bresult .bres > .bres-board, #app.land.short #s-bresult .bres > .row, #app.land.short #s-bresult .bres > div[style*="text-align"] { grid-column: 2; }
+#app.land.short #s-bresult .bres > .bres-board { grid-row: 1 / span 5; max-height: 10.5em; }
+#app.land.short #s-bresult .res-title { font-size: 2.4em; }
+#app.land.short #s-bresult .bres-me { grid-template-columns: repeat(2, 1fr); }
+#app.land.short #s-bresult .bres > .row { margin-top: 0.4em !important; }
+/* toasts never cover the result buttons */
+#app.land.short .toast { bottom: auto; top: calc(var(--sat) + 0.6em); }

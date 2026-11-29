@@ -791,8 +791,8 @@ export class BattleWorld {
       cam.pa = p.a; cam.tr = (cam.tr || 0) + (clamp(tr0, -4, 4) - (cam.tr || 0)) * Math.min(1, dt * 5);
       const sp = clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6);
       // chase: the jet sits in the lower part of the screen (a bit higher on tall phones, clear of the thumbs)
-      const tall = this.view.h > this.view.w;
-      const ahead = chase ? (tall ? 100 : 115) + sp * 55 : 70 + sp * 50;
+      // the jet sits about 62% down the screen whatever its shape (phone portrait, landscape, desktop)
+      const ahead = chase ? (this.view.h * 0.12) / Math.max(0.4, cam.z || 1) + sp * 30 : 70 + sp * 50;
       let tx = p.x + Math.cos(p.a) * ahead, ty = p.y + Math.sin(p.a) * ahead;
       if (chase) {
         // look into the turn: the camera drifts toward the side you're turning to

@@ -15,10 +15,10 @@ const c2 = await page.evaluate(() => { const v = (s) => { const e = document.que
 check('C2 survival on desktop shows stick + buttons with keys, fire toggle, no squad comms', c2.fire && c2.missile && c2.stick && c2.fmbtn && !c2.comms && c2.key.length > 0, c2);
 await page.keyboard.press('KeyT'); await page.waitForTimeout(150);
 const c3 = await page.evaluate(() => ({ fm: window.__skyStrike.save.data.settings.fireMode, live: window.__skyStrike.battle.input.fireMode, txt: document.querySelector('.js-fmtxt').textContent }));
-check('C3 T switches to auto fire in the running battle', c3.fm === 'auto' && c3.live === 'auto' && c3.txt === 'AUTO FIRE', c3);
+check('C3 T switches to auto fire in the running battle', c3.fm === 'auto' && c3.live === 'auto' && c3.txt === 'AUTO', c3);
 await page.click('.js-fmbtn', { force: true }); await page.waitForTimeout(150);
 const c4 = await page.evaluate(() => ({ live: window.__skyStrike.battle.input.fireMode, txt: document.querySelector('.js-fmtxt').textContent }));
-check('C4 the HUD button switches back to manual', c4.live === 'hold' && c4.txt === 'MANUAL FIRE', c4);
+check('C4 the HUD button switches back to manual', c4.live === 'hold' && c4.txt === 'MANUAL', c4);
 // chase cam keeps pace in a long turn (no big lag behind the nose)
 await page.evaluate(() => { window.__skyStrike.battle.humans[0].damage = () => false; });
 await page.keyboard.down('KeyD'); await page.waitForTimeout(1800);

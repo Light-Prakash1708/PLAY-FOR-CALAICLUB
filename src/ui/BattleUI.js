@@ -92,9 +92,11 @@ export class BattleUI {
       <div class="bt-feed js-feed"></div>
       <div class="bt-comms js-comms" aria-live="polite"></div>
       <div class="bt-order js-order"></div>
-      <button class="bt-commsbtn js-commsbtn" data-act="bcomms" aria-label="Squad comms">COMMS</button>
-      <button class="bt-micbtn js-mic" data-act="bmic" aria-label="Voice commands"><i></i><span>VOICE</span></button>
-      <button class="bt-firebtn js-fmbtn" data-act="bfiremode" aria-label="Switch fire mode"><i></i><span class="js-fmtxt">AUTO FIRE</span></button>
+      <div class="bt-dock js-dock">
+        <button class="dk js-commsbtn" data-act="bcomms" aria-label="Squad comms">${ic('chat')}<em>COMMS</em></button>
+        <button class="dk js-mic" data-act="bmic" aria-label="Voice commands">${ic('mic')}<i></i><em>VOICE</em></button>
+        <button class="dk fm js-fmbtn" data-act="bfiremode" aria-label="Switch fire mode">${ic('crosshair')}<em class="js-fmtxt">AUTO</em></button>
+      </div>
       <div class="bt-heard js-heard"></div>
       <div class="bt-wheel js-wheel">${COMMS.map((c) => `<button data-act="bcomm" data-id="${c.id}" class="${c.order ? 'ord' : ''}"><i>${c.key}</i>${c.label}</button>`).join('')}<button data-act="bchatopen" class="chatb js-chatb"><i>↵</i>TYPE A MESSAGE</button></div>
       <form class="bt-chat js-chat"><input maxlength="60" placeholder="Message your squad (Enter to send, Esc to cancel)" aria-label="Chat message" autocomplete="off"></form>
@@ -140,11 +142,11 @@ export class BattleUI {
     ui.on('bfire', (el) => { this.cfgFire(el.dataset.id); });
 
     // ---------- pause ----------
-    ui.addScreen('bpause', `<div class="panel card"><div class="kicker js-bpk">TEAM BATTLE</div><h3 class="res-title" style="color:var(--ink)">PAUSED</h3>
+    ui.addScreen('bpause', `<div class="panel card bpp"><div class="kicker js-bpk">TEAM BATTLE</div><h3 class="res-title">PAUSED</h3>
       <p class="js-bpo" style="text-align:center;font-size:.76em;color:var(--ink-soft);margin:.3em 0 0"></p>
-      <div class="stack" style="display:flex;flex-direction:column;gap:.6em;margin-top:.9em">
+      <div class="stack bpp-btns">
         <button class="btn" data-act="resume">${ic('play')}RESUME</button>
-        <button class="btn white" data-act="brestart">${ic('replay')}RESTART BATTLE</button>
+        <button class="btn white" data-act="brestart">${ic('replay')}RESTART</button>
         <button class="btn white" data-act="controls">${ic('gear')}CONTROLS</button>
         <button class="btn white" data-act="pause-settings">${ic('sound')}SETTINGS</button>
         <button class="btn white" data-act="quit">${ic('home')}MAIN MENU</button>
@@ -342,7 +344,7 @@ export class BattleUI {
     const s = this.game.save.data.settings, auto = s.fireMode === 'auto';
     if (this.n && this.n.fmode) this.n.fmode.textContent = FIRE_MODES[s.fireMode].name;
     if (this.p && this.p.fire) this.p.fire.classList.toggle('automode', auto);
-    const b = this.ui.$('.js-fmbtn'); if (b) { b.classList.toggle('on', auto); b.querySelector('.js-fmtxt').textContent = auto ? 'AUTO FIRE' : 'MANUAL FIRE'; }
+    const b = this.ui.$('.js-fmbtn'); if (b) { b.classList.toggle('on', auto); b.querySelector('.js-fmtxt').textContent = auto ? 'AUTO' : 'MANUAL'; b.setAttribute('aria-label', auto ? 'Auto fire on: tap for manual' : 'Manual fire: tap for auto'); }
     if (this.setup) for (const x of this.setup.querySelectorAll('.js-fire button')) x.classList.toggle('on', x.dataset.id === (auto ? 'auto' : 'hold'));
   }
   showControls(on) {
