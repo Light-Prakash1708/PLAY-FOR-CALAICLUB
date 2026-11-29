@@ -8,7 +8,8 @@ import { primaryName, FIRE_MODES } from '../systems/Keybinds.js';
 import { makeInvite } from '../battle/Invite.js';
 import { OnlineUI } from './OnlineUI.js';
 import { copyText } from './copy.js';
-import { COMMS } from '../battle/Tactics.js';
+import { COMMS, COMMS_BY_ID } from '../battle/Tactics.js';
+import { VoiceCommands } from '../battle/VoiceCommands.js';
 
 export class BattleUI {
   constructor(ui) {
@@ -24,7 +25,7 @@ export class BattleUI {
           <div class="bs-plane js-plane"></div>
         </div>
         <div class="bs-label">MODE</div>
-        <div class="bs-seg bs-size js-mode"><button data-act="bmode" data-id="team">TEAM BATTLE<small>Squad vs squad, 2½ min</small></button><button data-act="bmode" data-id="survival">SURVIVAL<small>Solo vs growing waves</small></button></div>
+        <div class="bs-seg bs-size js-mode"><button data-act="bmode" data-id="team">TEAM BATTLE<small>Squad vs squad, 4 min</small></button><button data-act="bmode" data-id="survival">SURVIVAL<small>Solo vs growing waves</small></button></div>
         <div class="bs-label">BATTLEGROUND</div>
         <div class="bs-lockmsg">Your friend is hosting: they pick the battleground, squad size and skill.</div>
         <div class="bs-maps">${Object.values(MAPS).map((m) => `<button class="bs-map m-${m.id}" data-act="bmap" data-id="${m.id}"><b>${m.name}</b><span>${m.sub}</span></button>`).join('')}</div>
@@ -89,6 +90,8 @@ export class BattleUI {
       <div class="bt-comms js-comms" aria-live="polite"></div>
       <div class="bt-order js-order"></div>
       <button class="bt-commsbtn js-commsbtn" data-act="bcomms" aria-label="Squad comms">COMMS</button>
+      <button class="bt-micbtn js-mic" data-act="bmic" aria-label="Voice commands"><i></i><span>VOICE</span></button>
+      <div class="bt-heard js-heard"></div>
       <div class="bt-wheel js-wheel">${COMMS.map((c) => `<button data-act="bcomm" data-id="${c.id}" class="${c.order ? 'ord' : ''}"><i>${c.key}</i>${c.label}</button>`).join('')}<button data-act="bchatopen" class="chatb js-chatb"><i>↵</i>TYPE A MESSAGE</button></div>
       <form class="bt-chat js-chat"><input maxlength="60" placeholder="Message your squad (Enter to send, Esc to cancel)" aria-label="Chat message" autocomplete="off"></form>
       <div class="bt-panel js-panel">
@@ -296,6 +299,19 @@ export class BattleUI {
     const issue = (id) => { if (live()) g.battle.tactics.issue(g.battle.humans[0], id); wheel.classList.remove('on'); };
     ui.on('bcomms', () => { if (live()) { wheel.classList.toggle('on'); ui.$('.js-chatb').style.display = g.net && g.net.connected ? '' : 'none'; } });
     ui.on('bcomm', (el) => issue(el.dataset.id));
+    // voice mode: speak your commands
+    const mic = ui.$('.js-mic'), heard = ui.$('.js-heard');
+    this.voice = new VoiceCommands((id, txt) => {
+      if (!live()) return;
+      heard.textContent = `🎙 "${txt.slice(0, 40)}" → ${COMMS_BY_ID[id].label}`; heard.classList.remove('on'); void heard.offsetWidth; heard.classList.add('on');
+      issue(id);
+    }, (st) => {
+      mic.classList.toggle('on', st === 'on');
+      if (st === 'denied') ui.toast('Microphone blocked. Allow it in the browser to use voice commands.', 'bad');
+      else if (st === 'on') { heard.textContent = 'Voice on: say "form up", "cover me", "focus target", "nice shot"...'; heard.classList.remove('on'); void heard.offsetWidth; heard.classList.add('on'); }
+    });
+    if (!this.voice.supported) mic.style.display = 'none';
+    ui.on('bmic', () => this.voice.toggle());
     const openChat = () => { if (!live() || !(g.net && g.net.connected)) return; wheel.classList.remove('on'); chat.classList.add('on'); g.battle.input.reset(); g.battle.input.setEnabled(false); inp.value = ''; inp.focus(); };
     const closeChat = () => { chat.classList.remove('on'); inp.blur(); if (live()) { g.battle.input.reset(); g.battle.input.setEnabled(true); } };
     ui.on('bchatopen', openChat);
@@ -305,6 +321,7 @@ export class BattleUI {
     window.addEventListener('keydown', (e) => {
       if (!live() || e.repeat || /INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
       if (e.code === 'Enter') { e.preventDefault(); openChat(); return; }
+      if (e.code === 'KeyM' && this.voice.supported) { e.preventDefault(); this.voice.toggle(); return; }
       const c = COMMS.find((x) => (x.key === 'G' ? e.code === 'KeyG' : e.code === 'Digit' + x.key || e.code === 'Numpad' + x.key));
       if (c) { e.preventDefault(); issue(c.id); }
     });
@@ -421,6 +438,7 @@ export class BattleUI {
     this.ui.overlay('bpause');
   }
   showResult(r, reward) {
+    if (this.voice && this.voice.on) this.voice.stop();
     const $ = (s) => this.ui.$(s);
     this.lastResult = r;
     const me = r.board.find((b) => b.human);

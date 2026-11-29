@@ -187,9 +187,19 @@ export class BattleWorld {
     this._hintTxt = text; this._hintAt = this.time;
     this.game.battleHud.hint(text, 1.8, f.pi);
   }
+  _facingFoe(f, cone, range) {
+    let best = null, bs = 1e9;
+    for (const o of this.fighters) {
+      if (!o.alive || o.team === f.team) continue;
+      const d = Math.hypot(o.x - f.x, o.y - f.y); if (d > range) continue;
+      const e = Math.abs(angDiff(f.a, Math.atan2(o.y - f.y, o.x - f.x))); if (e > cone) continue;
+      const s = d + e * 600; if (s < bs) { bs = s; best = o; }
+    }
+    return best;
+  }
   toggleView() {
     this.view3d = !this.view3d;
-    this.game.battleHud.hint(this.view3d ? 'COCKPIT VIEW - left / right to turn, up to speed up' : 'TOP-DOWN VIEW', 1.6);
+    this.game.battleHud.hint(this.view3d ? 'COCKPIT: steer left/right · arrows point to enemies · aim assist keeps you on target' : 'TOP-DOWN VIEW', 2.4);
     this.realAudio.sfx('swoosh');
   }
   say(id, prio) { if (this.game.radio) this.game.radio.say(id, prio); }
@@ -429,6 +439,11 @@ export class BattleWorld {
           // cockpit: left/right turn the nose, forward/back is throttle
           cmd.steer = Math.abs(cmd.mx) > 0.08;
           cmd.angle = f.a + cmd.mx * 1.4;
+          // aim assist: with the stick near centre, the nose eases onto the nearest enemy in front of you
+          if (Math.abs(cmd.mx) < 0.35) {
+            const t = this._facingFoe(f, 0.45, 900);
+            if (t) { const err = angDiff(f.a, Math.atan2(t.y - f.y, t.x - f.x)); cmd.steer = true; cmd.angle = f.a + err * 0.9 + cmd.mx * 1.4; }
+          }
           cmd.throttle = cmd.my < -0.35 ? 1 : cmd.my > 0.35 ? 0.2 : 0.65;
         }
         if (!cmd.manualFire && this.input.fireMode === 'auto' && !this.over) cmd.fire = this._autoFire(f);

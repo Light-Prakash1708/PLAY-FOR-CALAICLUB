@@ -4,12 +4,12 @@
 
 export const BATTLE = {
   SURVIVAL_TIME: 600,
-  ROUND_TIME: 150,          // seconds; one round is always under 3 minutes
+  ROUND_TIME: 240,          // seconds: a 4-minute round with room to breathe between fights
   SUDDEN_DEATH: 20,         // extra seconds if the score is tied at the horn
   MAP_R: 1900,              // hard edge of the battleground (aircraft are herded back)
   RESPAWN_HUMAN: 3.5,
   RESPAWN_BOT: 5.5,
-  PACE: 0.84,               // every jet and missile flies at 84% of campaign speed: easier to follow
+  PACE: 0.8,               // every jet and missile flies at 84% of campaign speed: easier to follow
   SPAWN_SHIELD: 2.2,
   ASSIST_WINDOW: 5,         // seconds an attacker keeps credit for a zone death
 
@@ -22,7 +22,7 @@ export const BATTLE = {
   HEAT_COOL: 0.55,          // heat lost per second once the trigger is released
   HEAT_COOL_DELAY: 0.22,
   HEAT_RESUME: 0.3,         // an overheated gun unlocks below this heat
-  MISSILE_CD: 2.4,
+  MISSILE_CD: 3.2,
   MISSILE_DMG_MUL: 0.75,
   MISSILE_RANGE: 640,
   MISSILE_CONE: 0.55,
@@ -38,18 +38,19 @@ export const BATTLE = {
   AUTO_FIRE_RANGE: 430,
 
   // ---- supply crates ----
-  CRATE_EVERY: 11,
+  CRATE_EVERY: 16,
   CRATE_MAX: 3,
   CRATE_AMMO: 90,
 };
 
 /** Zone schedule: hold, then shrink to the next radius. dps = damage per second outside. */
 export const ZONE_PHASES = [
-  { r: 1400, hold: 16, shrink: 12, dps: 4 },
-  { r: 1040, hold: 15, shrink: 12, dps: 6 },
-  { r: 740,  hold: 14, shrink: 12, dps: 9 },
-  { r: 470,  hold: 12, shrink: 12, dps: 13 },
-  { r: 300,  hold: 999, shrink: 0, dps: 18 },
+  // slow, readable zone: ~40 s calm at the start, then gentle shrinks; final ring only in the last ~40 s
+  { r: 1400, hold: 40, shrink: 18, dps: 3 },
+  { r: 1080, hold: 34, shrink: 18, dps: 4 },
+  { r: 800,  hold: 30, shrink: 18, dps: 6 },
+  { r: 560,  hold: 24, shrink: 18, dps: 9 },
+  { r: 380,  hold: 999, shrink: 0, dps: 12 },
 ];
 
 export const MODES = {
@@ -57,8 +58,8 @@ export const MODES = {
 };
 /** Squad sizes on offer. Smaller squads are calmer and easier to read. */
 export const SIZES = {
-  2: { name: '2 v 2', sub: 'Duel with a wingman', killTarget: 10 },
-  3: { name: '3 v 3', sub: 'Recommended', killTarget: 14 },
+  2: { name: '2 v 2', sub: 'Duel with a wingman', killTarget: 12 },
+  3: { name: '3 v 3', sub: 'Recommended', killTarget: 16 },
   4: { name: '4 v 4', sub: 'Full chaos', killTarget: 20 },
 };
 
@@ -73,7 +74,7 @@ export const MAPS = {
 
 export const DIFFICULTY = {
   easy: { name: 'EASY', skill: 0.35, turn: 0.8, hp: 0.8, react: 0.7, fire: 0.6 },
-  normal: { name: 'NORMAL', skill: 0.55, turn: 0.88, hp: 0.95, react: 0.45, fire: 0.8 },
+  normal: { name: 'NORMAL', skill: 0.5, turn: 0.86, hp: 0.95, react: 0.5, fire: 0.7 },
   hard: { name: 'HARD', skill: 0.82, turn: 1.0, hp: 1.1, react: 0.2, fire: 1 },
 };
 

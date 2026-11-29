@@ -97,7 +97,7 @@ const SHOTS = '/home/claude/qa/';
   await page.keyboard.press('KeyV'); await page.waitForTimeout(200);
   const back = await page.evaluate(() => window.__skyStrike.battle.view3d);
   check('B16 cockpit view toggles with V and steers relative to the nose', ck.v3d && ck.turned && ck.label === 'MAP' && back === false, JSON.stringify({ ...ck, back }));
-  await page.evaluate(() => { const g = window.__skyStrike, w = g.battle; g.loop.stop(); w.score = [13, 0]; const foe = w.fighters.find((f) => f.team === 1); foe.spawn(0, 0, 0); foe.invuln = 0; foe.damage(9999, w.humans[0], w, 0, 0, 'bullet'); for (let i = 0; i < 60 * 6 && g.state.current === 'playing'; i++) g.update(1 / 60); g.loop.start(); });
+  await page.evaluate(() => { const g = window.__skyStrike, w = g.battle; g.loop.stop(); w.score = [w.mode.killTarget - 1, 0]; const foe = w.fighters.find((f) => f.team === 1); foe.spawn(0, 0, 0); foe.invuln = 0; foe.damage(9999, w.humans[0], w, 0, 0, 'bullet'); for (let i = 0; i < 60 * 6 && g.state.current === 'playing'; i++) g.update(1 / 60); g.loop.start(); });
   await page.waitForTimeout(400);
   await page.click('#s-bresult [data-act=bchallenge]', { force: true }); await page.waitForTimeout(200);
   const link = await page.evaluate(() => document.querySelector('.js-ivl').value);

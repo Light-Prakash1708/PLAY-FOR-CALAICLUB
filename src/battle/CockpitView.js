@@ -32,7 +32,9 @@ export class CockpitView {
     fog.addColorStop(0, th.bottom); fog.addColorStop(0.25, th.bottom); fog.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.globalAlpha = th.dark ? 0.55 : 0.8; ctx.fillStyle = fog; ctx.fillRect(-ext, hy - 24, w + ext * 2, h * 0.18 + 24); ctx.globalAlpha = 1;
     this._world(ctx, world, f, w, h, hy, F);
+    this._markers(ctx, world, f, w, h, hy, F);
     ctx.restore();
+    this._edgeArrows(ctx, world, f, w, h);
     this._cockpit(ctx, world, f, w, h, hy, F, roll);
   }
 
@@ -60,6 +62,45 @@ export class CockpitView {
       ctx.fillRect(-ext, y, w + ext * 2, step + 0.6);
     }
     if (world.bg.theme.tint) { ctx.fillStyle = world.bg.theme.tint; ctx.fillRect(-ext, hy, w + ext * 2, ext); }
+  }
+
+  /** Target boxes on every visible jet: red brackets + range for enemies, a small blue chevron for friends. */
+  _markers(ctx, world, f, w, h, hy, F) {
+    for (const o of world.fighters) {
+      if (!o.alive || o === f) continue;
+      const alt = Math.sin(o.uid * 1.7) * 26 + Math.sin(world.time * 0.9 + o.uid) * 8;
+      const p = this._proj(f, o.x, o.y, alt, w, hy, F);
+      if (!p || p.x < -40 || p.x > w + 40) continue;
+      const foe = o.team !== f.team, R = Math.max(16, o.size * 1.4 * p.s), L = R * 0.45;
+      ctx.save(); ctx.translate(p.x, p.y);
+      if (foe) {
+        const locked = world.tlkTgt === o && world.tlk >= 1;
+        ctx.strokeStyle = locked ? '#FF3B3B' : 'rgba(255,90,80,0.9)'; ctx.lineWidth = locked ? 2.6 : 1.8;
+        for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(R - L, -R); ctx.lineTo(R, -R); ctx.lineTo(R, -R + L); ctx.stroke(); }
+        ctx.fillStyle = locked ? '#FF3B3B' : 'rgba(255,220,210,0.95)'; ctx.font = 'bold 12px "Chakra Petch", monospace'; ctx.textAlign = 'center';
+        ctx.fillText(locked ? 'LOCK' : `${Math.round(p.fwd / 10) * 10}m`, 0, R + 14);
+      } else {
+        ctx.fillStyle = 'rgba(120,200,255,0.9)'; ctx.beginPath(); ctx.moveTo(0, -R - 4); ctx.lineTo(-6, -R - 12); ctx.lineTo(6, -R - 12); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  /** Enemies outside the windscreen: arrows on the screen edge pointing the way to turn. */
+  _edgeArrows(ctx, world, f, w, h) {
+    let shown = 0;
+    const list = world.fighters.filter((o) => o.alive && o.team !== f.team).map((o) => ({ o, rel: angDiff(f.a, Math.atan2(o.y - f.y, o.x - f.x)), d: Math.hypot(o.x - f.x, o.y - f.y) })).sort((a, b) => a.d - b.d);
+    for (const it of list) {
+      if (Math.abs(it.rel) < 0.62 || shown >= 3) continue;
+      shown++;
+      const right = it.rel > 0, behind = Math.abs(it.rel) > 2.2;
+      const x = right ? w - 34 : 34, y = h * (0.42 + Math.min(0.3, Math.abs(it.rel) / 10)) + shown * 4;
+      ctx.save(); ctx.translate(x, y); if (!right) ctx.scale(-1, 1);
+      ctx.fillStyle = behind ? 'rgba(255,60,60,0.95)' : 'rgba(255,120,90,0.85)';
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-6, -12); ctx.lineTo(-6, 12); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px "Chakra Petch", monospace'; ctx.textAlign = right ? 'right' : 'left';
+      ctx.fillText(behind ? 'BEHIND' : `${Math.round(it.d / 10) * 10}m`, right ? w - 54 : 54, y + 4);
+    }
   }
 
   /** Projects a world point (+ altitude) into the view. Returns null when behind. */
@@ -156,7 +197,7 @@ export class CockpitView {
 
   /** A jet seen in perspective: wings, fuselage, fin, engine glow or canopy depending on which way it faces. */
   _jet(ctx, world, f, o, p) {
-    const s = p.s, span = o.size * 1.25 * s, rel = angDiff(f.a, o.a);
+    const s = p.s, span = Math.max(9, o.size * 1.25 * s), rel = angDiff(f.a, o.a);   // far jets never shrink below a readable size
     const away = Math.cos(rel), side = Math.sin(rel);
     const roll = -o.bank * 0.6 * Math.sign(away || 1), col = TEAMS[o.team];
     ctx.save();
@@ -210,8 +251,12 @@ export class CockpitView {
     ctx.lineWidth = 1.6; ctx.strokeStyle = G; ctx.fillStyle = G;
     ctx.font = `${fs}px "Bebas Neue", Impact, sans-serif`; ctx.textBaseline = 'middle';
     if (world.quality.particles >= 0.7) { ctx.shadowColor = 'rgba(124,255,158,0.8)'; ctx.shadowBlur = 5; }
+    // a lighter HUD: the targets matter more than the instruments; small screens get only the essentials
+    const full = w >= 900;
+    ctx.globalAlpha = 0.72;
     // --- pitch ladder (rolls with the jet) ---
     ctx.save(); ctx.translate(cx, hy); ctx.rotate(roll);
+    if (full) {
     ctx.beginPath(); ctx.moveTo(-hw * 1.1, 0); ctx.lineTo(-hw * 0.25, 0); ctx.moveTo(hw * 0.25, 0); ctx.lineTo(hw * 1.1, 0); ctx.stroke();
     for (const deg of [-10, -5, 5, 10, 15]) {
       const y = -deg * (h * 0.012), x0 = hw * 0.22, x1 = hw * 0.62;
@@ -219,6 +264,7 @@ export class CockpitView {
       ctx.beginPath(); ctx.moveTo(-x1, y); ctx.lineTo(-x0, y); ctx.lineTo(-x0, y + (deg < 0 ? -6 : 6)); ctx.moveTo(x1, y); ctx.lineTo(x0, y); ctx.lineTo(x0, y + (deg < 0 ? -6 : 6)); ctx.stroke();
       ctx.setLineDash([]);
       ctx.textAlign = 'right'; ctx.fillText(Math.abs(deg), -x1 - 4, y); ctx.textAlign = 'left'; ctx.fillText(Math.abs(deg), x1 + 4, y);
+    }
     }
     ctx.restore();
     // --- flight path marker + gun cross ---
@@ -238,6 +284,7 @@ export class CockpitView {
     ctx.stroke();
     ctx.strokeRect(cx - 22, ty - 20, 44, 16); ctx.fillText(String(Math.round(hdg)).padStart(3, '0'), cx, ty - 12);
     // --- airspeed (left) and altitude (right) boxes ---
+    if (full) {
     const kts = Math.round(f.speed * 1.9), alt = Math.round((16000 + Math.sin(world.time * 0.23 + f.uid) * 420 + (f.boosting ? 300 : 0)) / 10) * 10;
     const bx = cx - hw - 58, ax = cx + hw + 4;
     ctx.strokeRect(bx, hy - 11, 54, 22); ctx.strokeRect(ax, hy - 11, 62, 22);
@@ -257,6 +304,8 @@ export class CockpitView {
     ctx.fillText(f.shieldT > 0 ? 'SHLD  ON' : f.shieldCd > 0 ? `SHLD  ${Math.ceil(f.shieldCd)}` : 'SHLD  RDY', rx, ly);
     ctx.fillText(world.zone.inside(f.x, f.y) ? 'ZONE  IN' : 'ZONE  OUT', rx, ly + 16);
     ctx.fillText(f.boosting ? 'AB' : 'MIL', rx, ly + 32);
+    }
+    ctx.globalAlpha = 1;
     // --- target designator ---
     let best = null, be = BATTLE.MISSILE_CONE;
     for (const o of world.fighters) {
@@ -284,15 +333,6 @@ export class CockpitView {
       }
     }
     ctx.restore();
-    // threats outside the view: edge chevrons
-    for (const o of world.fighters) {
-      if (!o.alive || o.team === f.team) continue;
-      const rel = angDiff(f.a, Math.atan2(o.y - f.y, o.x - f.x)), d = Math.hypot(o.x - f.x, o.y - f.y);
-      if (Math.abs(rel) < 0.6 || d > 1300) continue;
-      const left = rel < 0, x = left ? 18 : w - 18, y = hy + clamp(Math.abs(rel) - 1.5, -1, 1.5) * 60;
-      ctx.fillStyle = '#FF4B4B';
-      ctx.beginPath(); ctx.moveTo(x + (left ? -10 : 10), y); ctx.lineTo(x + (left ? 6 : -6), y - 9); ctx.lineTo(x + (left ? 6 : -6), y + 9); ctx.closePath(); ctx.fill();
-    }
     // G-force grey-out in hard turns
     if (this.g > 4.2) {
       const k = clamp((this.g - 4.2) / 3, 0, 0.7);
@@ -313,14 +353,16 @@ export class CockpitView {
     // HUD combiner glass
     ctx.fillStyle = 'rgba(160,255,190,0.035)'; ctx.fillRect(cx - hw - 70, top - 28, (hw + 70) * 2, bot - top + 90);
     // instrument panel with two MFDs
-    const dh = Math.min(h * 0.14, 120), dy = h - dh;
+    const dh = Math.min(h * (w >= 720 ? 0.14 : 0.08), 120), dy = h - dh;
     const dg = ctx.createLinearGradient(0, dy, 0, h);
     dg.addColorStop(0, '#1b1f27'); dg.addColorStop(1, '#0b0d12');
     ctx.fillStyle = dg;
     ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, dy + dh * 0.3); ctx.quadraticCurveTo(w / 2, dy - dh * 0.35, w, dy + dh * 0.3); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
     const ms = Math.min(dh * 0.78, w * 0.16), my = dy + dh * 0.2;
-    this._mfdRadar(ctx, world, f, cx - ms - 14, my, ms);
-    this._mfdStores(ctx, f, cx + 14, my, ms, fs);
+    if (w >= 720) {                       // phones: keep the windscreen clear, the minimap does the radar's job
+      this._mfdRadar(ctx, world, f, cx - ms - 14, my, ms);
+      this._mfdStores(ctx, f, cx + 14, my, ms, fs);
+    }
   }
 
   _mfdRadar(ctx, world, f, x, y, s) {

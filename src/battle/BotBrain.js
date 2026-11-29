@@ -30,6 +30,7 @@ export class BotBrain {
       if (o.invuln > 0 || o.shieldT > 0) s += 300;
       // spread out: don't all dog-pile the same jet (the player especially)
       s += world.huntedBy(o, f) * 150 + (o.human ? 40 : 0);
+      if ((o.human || o.remote) && world.huntedBy(o, f) >= 1) s += 480;   // never more than one bot on a human at a time
       if (!world.zone.inside(o.x, o.y)) s += 150;              // let the zone do the work
       if (ord && (ord.mode === 'cover' || ord.mode === 'form')) {
         // protect the leader: prefer jets hunting the leader or close to them
@@ -117,7 +118,7 @@ export class BotBrain {
       if (d < BATTLE.AUTO_FIRE_RANGE && err < cone && t.invuln <= 0 && t.shieldT <= 0 && f.heat < heatCap) c.fire = true;
       // missiles: hold a lock for a moment first
       if (d < BATTLE.MISSILE_RANGE && d > 160 && err < BATTLE.MISSILE_CONE && t.invuln <= 0 && t.shieldT <= 0) this.lockT += dt; else this.lockT = Math.max(0, this.lockT - dt * 2);
-      if (this.lockT > 1.1 - this.skill * 0.5 && f.missileCd <= 0 && Math.random() < 0.04 + this.skill * 0.05) { c.missile = true; this.lockT = 0; }
+      if (this.lockT > 1.1 - this.skill * 0.5 && f.missileCd <= 0 && Math.random() < 0.025 + this.skill * 0.035) { c.missile = true; this.lockT = 0; }
     } else {
       this.wanderT -= dt;
       if (this.wanderT <= 0) { this.wanderT = rand(2, 4); this.wanderA = rand(TAU); }

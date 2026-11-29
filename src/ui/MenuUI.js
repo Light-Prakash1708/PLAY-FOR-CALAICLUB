@@ -37,18 +37,17 @@ export class MenuUI {
     this.menu = ui.addScreen('menu', `
       <div class="menu-top">
         <button class="profile" data-act="profile" aria-label="Edit pilot profile"><div class="pav js-pav"></div><div class="lvl js-plvl">1</div><div><div class="pname js-pname"></div><div class="rank js-rank">Cadet</div><div class="xp"><i class="js-xp"></i></div></div></button>
-        <div class="menu-cur">${starChip()}${coinChip()}</div>
+        <div class="menu-cur">${starChip()}${coinChip()}<button class="gear-btn" data-act="settings" aria-label="Settings">${ic('gear')}</button></div>
       </div>
       <div class="menu-logo">${LOGO}</div>
       <div class="menu-main">
-        <button class="btn play battle-go" data-act="battle">${ic('burst')} TEAM BATTLE<small class="js-bsub">3 v 3 dogfight · play online with a friend · 2½ min</small></button>
+        <button class="btn play battle-go" data-act="battle">${ic('burst')} TEAM BATTLE<small class="js-bsub">3 v 3 dogfight · play online with a friend · 4 min</small></button>
         <button class="btn play teal camp-go" data-act="campaign">CAMPAIGN<small class="js-next"></small></button>
         <div class="tiles">
           <button class="tile" data-act="hangar"><span class="tic">${ic('plane')}</span><span><b>HANGAR</b><span class="js-fleet">1/10 aircraft</span></span></button>
           <button class="tile" data-act="upgrades"><span class="tic">${ic('upgrade')}</span><span><b>UPGRADES</b><span>Boost your aircraft</span></span></button>
           <button class="tile js-daily" data-act="daily"><i class="dot"></i><span class="tic">${ic('gift')}</span><span><b>DAILY REWARD</b><span class="js-dailytxt">Claim now</span></span></button>
           <button class="tile" data-act="pilot"><span class="tic">${ic('star')}</span><span><b>PILOT HUB</b><span class="js-phsub">Objectives, store, records</span></span></button>
-          <button class="tile" data-act="settings"><span class="tic">${ic('gear')}</span><span><b>SETTINGS</b><span>Audio, controls, graphics</span></span></button>
         </div>
       </div>
       <div class="menu-foot">SKY STRIKE 2.0${game.dev ? ' - DEVELOPER BUILD (everything unlocked)' : ''}</div>`);
@@ -98,7 +97,7 @@ export class MenuUI {
     m.querySelector('.js-rank').textContent = pilot.rank;
     m.querySelector('.js-xp').style.width = Math.round(pilot.progress * 100) + '%';
     const z = (d.battle && d.battle.cfg && +d.battle.cfg.size) || 3;
-    m.querySelector('.js-bsub').textContent = `${z} v ${z} dogfight · play online with a friend · 2½ min`;
+    m.querySelector('.js-bsub').textContent = `${z} v ${z} dogfight · play online with a friend · 4 min`;
     const allDone = d.levels[LEVELS.length] && d.levels[LEVELS.length].done;
     const next = LEVELS[d.unlockedLevel - 1];
     m.querySelector('.js-next').textContent = allDone ? 'Campaign complete - replay any mission' : `Mission ${next.id}: ${next.name}`;
