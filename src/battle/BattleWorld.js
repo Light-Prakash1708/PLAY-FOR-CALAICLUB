@@ -14,8 +14,7 @@ import { Fighter } from './Fighter.js';
 import { BotBrain } from './BotBrain.js';
 import { Zone } from './Zone.js';
 import { BattleInput } from './BattleInput.js';
-import { CockpitView } from './CockpitView.js';
-import { screenGrade } from '../systems/Cinema.js';
+import { VIEW } from './viewRot.js';
 import { drawAirbase, drawCloudPunch, takeoffCurves } from '../systems/Takeoff.js';
 import { NetSync } from '../net/NetSync.js';
 import { Tactics } from './Tactics.js';
@@ -39,8 +38,7 @@ export class BattleWorld {
     this.flares = new FlareSystem();
     this.zone = new Zone();
     this.input = new BattleInput(game.input);
-    this.cockpit = new CockpitView();
-    this.view3d = false;
+    this.chase = false;
     this.cams = [{ x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 1 }];
     this.cam = this.cams[0];
     this.fighters = []; this.humans = [];
@@ -82,14 +80,15 @@ export class BattleWorld {
     this.over = false; this.endT = 0; this.result = null; this.winner = -1;
     this.slowT = 0; this.timeScale = 1; this.hitStop = 0;
     this.crateT = 6; this.zoneTick = 0.5;
-    this.hurtA = 0; this.lb = 1; this.zPunch = 0;
+    this.hurtA = 0; this.lb = 1; this.zPunch = 0; this.killCam = null;
     this.alarmT = 0; this.beatT = 0; this.lockT = 0; this.flybyT = 0; this.tauntT = 0; this._final30 = false;
     this.bg.setTheme(this.map.theme);
     this.sync = cfg.net ? new NetSync(this, cfg.net.net, cfg.net) : null;
     this._buildTeams(cfg);
     this.tactics.reset();
     this.introZoom = 0.8;
-    this.view3d = cfg.view === 'cockpit';
+    this.chase = cfg.view === 'chase';
+    for (const c of this.cams) c.rot = 0;
     // take-off: the player's squadron rolls down a runway and lifts off on "FIGHT!"
     const team = this.humans[0].team, mates = this.fighters.filter((o) => o.team === team);
     let rx = 0, ry = 0; for (const o of mates) { rx += o.x; ry += o.y; o.sx0 = o.x; o.sy0 = o.y; o.lift = 0; }
@@ -199,8 +198,9 @@ export class BattleWorld {
     return best;
   }
   toggleView() {
-    this.view3d = !this.view3d;
-    this.game.battleHud.hint(this.view3d ? 'COCKPIT: steer left/right · arrows point to enemies · aim assist keeps you on target' : 'TOP-DOWN VIEW', 2.4);
+    this.chase = !this.chase;
+    this.game.battleHud.hint(this.chase ? 'CHASE CAM: your jet always points up. Push the stick where you want to go' : 'TACTICAL VIEW: north is up', 2.6);
+    this.zPunch = Math.max(this.zPunch, 0.06);
     this.realAudio.sfx('swoosh');
   }
   say(id, prio) { if (this.game.radio) this.game.radio.say(id, prio); }
@@ -347,7 +347,9 @@ export class BattleWorld {
     this.hitStop = 0.06;
     this.slowT = Math.max(this.slowT, 0.35);
     this.zPunch = 0.07;
-    this.realAudio.sfx('killConfirm');
+    this.realAudio.sfx('killConfirm'); this.realAudio.sfx('cineHit');
+    // kill cam: the camera leans toward the wreck for a beat while time slows
+    if (k.pi === 0) this.killCam = { x: victim.x, y: victim.y, t: 0.8 };
     this.vfx.text(victim.x, victim.y - 34, '+1 KILL', '#FFE38A', 26);
     this.vfx.ring(victim.x, victim.y, 12, 190, 0.5, '255,240,200', 8);
     this.realAudio.sfx('shockwave');
@@ -443,17 +445,8 @@ export class BattleWorld {
       if (f.human) {
         cmd = this.over ? { steer: false, angle: f.a, throttle: 0.6 } : this.input.read();
         if (cmd.view) this.toggleView();
-        if (this.view3d && !this.over) {
-          // cockpit: left/right turn the nose, forward/back is throttle
-          cmd.steer = Math.abs(cmd.mx) > 0.08;
-          cmd.angle = f.a + cmd.mx * 1.4;
-          // aim assist: with the stick near centre, the nose eases onto the nearest enemy in front of you
-          if (Math.abs(cmd.mx) < 0.35) {
-            const t = this._facingFoe(f, 0.45, 900);
-            if (t) { const err = angDiff(f.a, Math.atan2(t.y - f.y, t.x - f.x)); cmd.steer = true; cmd.angle = f.a + err * 0.9 + cmd.mx * 1.4; }
-          }
-          cmd.throttle = cmd.my < -0.35 ? 1 : cmd.my > 0.35 ? 0.2 : 0.65;
-        }
+        // chase cam: the stick is read on screen, so turn it into a world heading (screen-up = straight ahead)
+        if (this.chase && cmd.steer && !this.over) cmd.angle -= this.cams[0].rot;
         if (!cmd.manualFire && this.input.fireMode === 'auto' && !this.over) cmd.fire = this._autoFire(f);
         // flares pop by themselves when a missile is about to hit (unless switched off in Controls)
         if (this.autoFlares && f.flares > 0 && f.flareCd <= 0 && f.shieldT <= 0 && this._incoming(f, BATTLE.FLARE_AUTO_RANGE)) cmd.flare = true;
@@ -752,7 +745,7 @@ export class BattleWorld {
       if (this.tlk >= 1 && !this.tlkSaid) { this.tlkSaid = true; this.realAudio.sfx('lockOn'); this.vibrate(12); }
     }
     const near = t && Math.hypot(t.x - me.x, t.y - me.y) < 470;
-    const want = !this.view3d && t && this.tlk >= 1 && near ? 1 : 0;
+    const want = t && this.tlk >= 1 && near ? 1 : 0;
     this.lockZ += (want - this.lockZ) * Math.min(1, dt * (want ? 2.5 : 1.8));
   }
   _renderLock(ctx, cam) {
@@ -774,7 +767,7 @@ export class BattleWorld {
       const pulse = 1 + 0.12 * Math.sin(this.time * 14);
       ctx.rotate(Math.PI / 4); ctx.lineWidth = 2 * s;
       const d = R * 0.55 * pulse; ctx.strokeRect(-d, -d, d * 2, d * 2);
-      ctx.rotate(-Math.PI / 4 - spin);
+      ctx.rotate(-Math.PI / 4 - spin - VIEW.rot);
       ctx.shadowBlur = 0; ctx.fillStyle = `rgba(${col},0.95)`;
       ctx.font = `bold ${Math.round(13 * s)}px "Bebas Neue", Impact, sans-serif`; ctx.textAlign = 'center';
       ctx.fillText('LOCKED', 0, R + 16 * s);
@@ -792,15 +785,27 @@ export class BattleWorld {
     for (let i = 0; i < n; i++) {
       const cam = this.cams[i], p = this._focusOf(this.humans[i]);
       // look further ahead the faster you fly, so you see what you're heading into
-      const ahead = 70 + clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6) * 50;
+      const chase = i === 0 && this.chase && !this.split;
+      const ahead = (chase ? 150 : 70) + clamp(p.speed / Math.max(1, p.stats.speed), 0, 1.6) * (chase ? 70 : 50);
       let tx = p.x + Math.cos(p.a) * ahead, ty = p.y + Math.sin(p.a) * ahead;
+      if (i === 0 && this.killCam) {
+        const kc = this.killCam, w8 = Math.min(1, kc.t / 0.25) * 0.42;
+        tx += (kc.x - tx) * w8; ty += (kc.y - ty) * w8;
+        if ((kc.t -= dt) <= 0) this.killCam = null;
+      }
       const lz = i === 0 && this.lockZ > 0.01 && this.tlkTgt ? this.lockZ : 0;
       if (lz) { tx += ((this.tlkTgt.x + p.x) / 2 - tx) * lz * 0.5; ty += ((this.tlkTgt.y + p.y) / 2 - ty) * lz * 0.5; }
       let z = (this.split ? 0.86 : 1) - (p.boosting ? 0.09 : 0) - clamp((p.speed - p.stats.speed) / p.stats.speed, 0, 0.5) * 0.08;
       z = z * this.introZoom * (1 + 0.12 * lz) + this.zPunch;
       if (this.over) z *= 1 + Math.min(0.15, this.endT * 0.05);
+      if (chase) z *= 1.12;
       cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
       cam.z += (z - cam.z) * Math.min(1, dt * 3);
+      // chase cam swings round behind the jet with a little lag, which reads as weight and speed
+      const rt = chase && p.alive !== false ? -p.a - Math.PI / 2 : 0;
+      cam.rot = (cam.rot || 0) + angDiff(cam.rot || 0, rt) * Math.min(1, dt * (chase ? 3.2 : 4));
+      cam.rot = ((cam.rot + Math.PI) % TAU + TAU) % TAU - Math.PI;
+      if (!chase && Math.abs(cam.rot) < 0.002) cam.rot = 0;
     }
     const lbT = this.phase === 'intro' || this.over ? 1 : (!this.split && !this.humans[0].alive) ? 0.45 : this.slowT > 0 ? 0.3 : 0;
     this.lb += (lbT - this.lb) * Math.min(1, dt * 4);
@@ -814,16 +819,6 @@ export class BattleWorld {
   // ---- rendering ---------------------------------------------------------------------
   render(ctx) {
     const v = this.view;
-    if (this.view3d) {
-      const me = this.humans[0], f = this._focusOf(me);
-      this.cockpit.render(ctx, this, v.w, v.h, f);
-      let hurt = me.hurtA || 0;
-      if (me.alive && me.hp < me.maxHp * 0.28) hurt = Math.max(hurt, 0.25 + 0.15 * Math.sin(this.time * 6));
-      if (me.alive && me.outside) hurt = Math.max(hurt, 0.3);
-      screenGrade(ctx, v.w, v.h, { hq: false, hurt, lb: this.lb });
-      this.vfx.renderScreen(ctx, v.w, v.h);
-      return;
-    }
     if (!this.split) this._renderView(ctx, this.cams[0], v.w, v.h, 0);
     else {
       // split screen: side by side on wide screens, stacked on tall ones
@@ -847,10 +842,19 @@ export class BattleWorld {
       ctx.fillRect(0, 0, v.w, bh); ctx.fillRect(0, v.h - bh, v.w, bh);
     }
     this.vfx.renderScreen(ctx, v.w, v.h);
+    VIEW.rot = 0;
   }
 
-  _renderView(ctx, cam, w, h, pi) {
-    const z = cam.z, q = this.quality.trails;
+  _renderView(ctx, cam, vw, vh, pi) {
+    const z = cam.z, q = this.quality.trails, rot = cam.rot || 0;
+    VIEW.rot = rot;
+    // rotated view: draw the world into a square big enough to cover the screen at any angle
+    let w = vw, h = vh;
+    if (rot) {
+      const D = Math.ceil(Math.hypot(vw, vh)) + 4;
+      ctx.save(); ctx.translate(vw / 2, vh / 2); ctx.rotate(rot); ctx.translate(-D / 2, -D / 2);
+      w = h = D;
+    }
     this.bg.render(ctx, cam, w, h);
     ctx.save();
     ctx.translate(w / 2 + this.vfx.sx, h / 2 + this.vfx.sy);
@@ -885,8 +889,16 @@ export class BattleWorld {
     ctx.restore();
     this.bg.renderFront(ctx, cam, w, h);
     this._wisps(ctx, cam, w, h);
-    this._indicators(ctx, cam, w, h, pi);
-    this._screenFx(ctx, cam, w, h, pi);
+    if (rot) ctx.restore();
+    this._indicators(ctx, cam, vw, vh, pi);
+    this._screenFx(ctx, cam, vw, vh, pi);
+  }
+  /** World point -> screen offset from the view centre (handles the chase-cam rotation). */
+  _toScreen(cam, wx, wy) {
+    const dx = (wx - cam.x) * cam.z, dy = (wy - cam.y) * cam.z, r = cam.rot || 0;
+    if (!r) return [dx, dy];
+    const c = Math.cos(r), s = Math.sin(r);
+    return [dx * c - dy * s, dx * s + dy * c];
   }
 
   _zone(ctx, cam, vw, vh) {
@@ -1007,7 +1019,7 @@ export class BattleWorld {
     const z = cam.z, hw = vw / 2, hh = vh / 2, inset = 20;
     const top = hh * 0.22, bottom = vh - 24;
     const draw = (wx, wy, color, size, dot) => {
-      const dx = (wx - cam.x) * z, dy = (wy - cam.y) * z;
+      const [dx, dy] = this._toScreen(cam, wx, wy);
       if (Math.abs(dx) < hw - 10 && Math.abs(dy) < hh - 10) return;
       const sc = Math.min((hw - inset) / Math.abs(dx || 1e-6), (hh - inset) / Math.abs(dy || 1e-6));
       const sx = hw + dx * sc, sy = clamp(hh + dy * sc, top, bottom);
@@ -1035,8 +1047,8 @@ export class BattleWorld {
     // arrow back to the safe zone when outside it
     for (const h of [this.humans[pi]]) {
       if (!h.alive || this.zone.inside(h.x, h.y)) continue;
-      const a = Math.atan2(this.zone.cy - h.y, this.zone.cx - h.x);
-      const sx = hw + (h.x - cam.x) * z + Math.cos(a) * 70, sy = hh + (h.y - cam.y) * z + Math.sin(a) * 70;
+      const a = Math.atan2(this.zone.cy - h.y, this.zone.cx - h.x) + (cam.rot || 0), [hx, hy] = this._toScreen(cam, h.x, h.y);
+      const sx = hw + hx + Math.cos(a) * 70, sy = hh + hy + Math.sin(a) * 70;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(a);
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(this.time * 10);
       ctx.fillStyle = '#FFFFFF';
@@ -1047,9 +1059,10 @@ export class BattleWorld {
 
   _screenFx(ctx, cam, w, h, pi) {
     const hq = this.quality.particles >= 0.7, me = this.humans[pi], f = me && me.alive ? me : null;
-    // speed lines while boosting
-    if (f && f.boosting) {
-      const a = f.a, ca = Math.cos(a), sa = Math.sin(a), sp = (f.speed / f.stats.speed) * 900;
+    // speed lines while boosting (and a light stream of them in the chase cam, for a sense of speed)
+    if (f && (f.boosting || (cam.rot && this.phase === 'play' && hq))) {
+      ctx.globalAlpha = f.boosting ? 1 : 0.35;
+      const a = f.a + (cam.rot || 0), ca = Math.cos(a), sa = Math.sin(a), sp = (f.speed / f.stats.speed) * 900;
       ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2;
       ctx.beginPath();
       for (const s of this.streaks) {
@@ -1058,7 +1071,7 @@ export class BattleWorld {
         const x = s.x * w, y = s.y * h, L = 40 * s.l;
         ctx.moveTo(x, y); ctx.lineTo(x + ca * L, y + sa * L);
       }
-      ctx.stroke();
+      ctx.stroke(); ctx.globalAlpha = 1;
     }
     // colour grade + sun bloom (medium/high quality)
     if (hq) {
@@ -1090,9 +1103,9 @@ export class BattleWorld {
     // direction of incoming fire
     for (const d of this.dmgDirs) {
       if (d.pi !== pi || !f) continue;
-      const cx = w / 2 + (f.x - cam.x) * cam.z, cy = h / 2 + (f.y - cam.y) * cam.z, R = 70;
+      const [fx, fy] = this._toScreen(cam, f.x, f.y), cx = w / 2 + fx, cy = h / 2 + fy, R = 70, da = d.a + (cam.rot || 0);
       ctx.strokeStyle = `rgba(255,50,40,${Math.min(1, d.t).toFixed(3)})`; ctx.lineWidth = 7; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(cx, cy, R, d.a - 0.35, d.a + 0.35); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R, da - 0.35, da + 0.35); ctx.stroke();
     }
     // spectating: dim the world a little
     if (me && !me.alive && !this.over) { ctx.fillStyle = 'rgba(20,10,30,0.28)'; ctx.fillRect(0, 0, w, h); }

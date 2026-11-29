@@ -373,6 +373,8 @@ const SFX = {
   c_help: { min: 0.15, play: (a, t, d) => { for (let i = 0; i < 3; i++) { a._tone('square', 1200, t + i * 0.14, 0.07, 0.07, d, 4000); a._tone('square', 900, t + i * 0.14 + 0.07, 0.07, 0.07, d, 4000); } } },
   c_omw: { min: 0.15, play: (a, t, d) => { a._tone('sawtooth', 400, t, 0.25, 0.07, d, 2400, 1100); a._tone('sine', 1100, t + 0.22, 0.08, 0.08, d); } },
   c_ping: { min: 0.12, play: (a, t, d) => { a._tone('sine', 1760, t, 0.22, 0.11, d, 0, 1700); a._tone('sine', 2637, t + 0.02, 0.18, 0.05, d); } },
+  // cinematic impact under your own kills: a sub drop with a reversed-air swell
+  cineHit: { min: 0.25, play: (a, t, d) => { a._tone('sine', 72, t, 0.9, 0.5, d, 0, 30); a._noise(t, 0.6, 0.18, d, 'lowpass', 600, 80); a._tone('triangle', 220, t, 0.35, 0.08, d, 1200, 110); } },
   radioOff: { min: 0.2, play: (a, t, d) => { a._noise(t, 0.12, 0.06, d, 'bandpass', 1600, 900); } },
   shieldUp: { min: 0.3, play: (a, t, d) => { a._tone('sine', 300, t, 0.5, 0.2, d, 0, 900); a._tone('triangle', 600, t + 0.05, 0.45, 0.12, d, 0, 1800); a._noise(t, 0.4, 0.12, d, 'bandpass', 1200, 4000); } },
   shieldDown: { min: 0.3, play: (a, t, d) => { a._tone('sine', 700, t, 0.35, 0.14, d, 0, 180); a._noise(t, 0.25, 0.08, d, 'bandpass', 2000, 400); } },

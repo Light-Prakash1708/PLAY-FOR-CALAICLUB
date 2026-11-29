@@ -12,7 +12,7 @@ export const ACTIONS = [
   { id: 'boost', label: 'Boost' },
   { id: 'flare', label: 'Flares' },
   { id: 'special', label: 'Special attack (campaign)' },
-  { id: 'view', label: 'Cockpit / top-down view' },
+  { id: 'view', label: 'Chase cam / tactical view' },
 ];
 
 export const DEFAULT_KEYS = {

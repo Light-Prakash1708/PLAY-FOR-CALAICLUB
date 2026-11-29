@@ -35,7 +35,7 @@ export class BattleUI {
         <div class="bs-label">ENEMY SKILL</div>
         <div class="bs-seg js-diff">${Object.entries(DIFFICULTY).map(([id, d]) => `<button data-act="bdiff" data-id="${id}">${d.name}</button>`).join('')}</div>
         <div class="bs-label">VIEW</div>
-        <div class="bs-seg bs-size js-view"><button data-act="bview" data-id="top">TOP-DOWN<small>See the whole fight</small></button><button data-act="bview" data-id="cockpit">COCKPIT<small>First-person, press V to switch</small></button></div>
+        <div class="bs-seg bs-size js-view"><button data-act="bview" data-id="chase">CHASE CAM<small>Behind your jet, cinematic</small></button><button data-act="bview" data-id="top">TACTICAL<small>North-up, see the whole fight</small></button></div>
         <div class="bs-rules card">
           <div><b>${formatTime(BATTLE.ROUND_TIME)}</b><span>round</span></div>
           <div><b class="js-kt">14</b><span>kills to win</span></div>
@@ -85,7 +85,7 @@ export class BattleUI {
         <div class="bt-zone js-zone"></div>
       </div>
       <button class="hud-pause bt-pause" data-act="bpause" aria-label="Pause">${ic('pause')}</button>
-      <button class="bt-viewbtn" data-act="bview3d" aria-label="Switch view"><b class="js-vlabel">3D</b></button>
+      <button class="bt-viewbtn" data-act="bview3d" aria-label="Switch view"><b class="js-vlabel">VIEW</b></button>
       <canvas class="bt-map js-map" width="160" height="160"></canvas>
       <div class="bt-feed js-feed"></div>
       <div class="bt-comms js-comms" aria-live="polite"></div>
@@ -151,6 +151,7 @@ export class BattleUI {
       <div class="res-title js-rt">VICTORY</div>
       <div class="bres-score"><span class="blue js-r0">0</span><i>-</i><span class="red js-r1">0</span></div>
       <div class="bres-vs js-rvs"></div>
+      <div class="bres-me js-rme"></div>
       <div class="bres-board js-board"></div>
       <div class="res-note js-rnote"></div>
       <div class="row" style="display:flex;gap:.6em;margin-top:.8em">
@@ -175,7 +176,7 @@ export class BattleUI {
     ui.on('invite-copy', () => this._copy());
 
     const d = game.save.data.battle;
-    this.cfg = { map: 'desert', difficulty: 'normal', size: 3, view: 'top', ...(d && d.cfg) };
+    this.cfg = { map: 'desert', difficulty: 'normal', size: 3, view: 'chase', ...(d && d.cfg) };
     this.challenge = null;
     this.c = {};
     this.hintT = 0; this.mapT = 0;
@@ -295,7 +296,7 @@ export class BattleUI {
     n.fmode.textContent = FIRE_MODES[s.fireMode].name;
     this.p.fire.classList.toggle('automode', s.fireMode === 'auto');
     const k = s.keys;
-    n.keys.innerHTML = ['fire', 'missile', 'shield', 'boost', 'flare', 'view'].map((a) => `<span><kbd>${primaryName(k, a)}</kbd>${{ fire: 'FIRE', missile: 'MISSILE', shield: 'SHIELD', boost: 'BOOST', flare: 'FLARES', view: 'COCKPIT' }[a]}</span>`).join('') + '<span><kbd>1-4</kbd>ORDERS</span><span><kbd>5-8</kbd>CHAT</span><span><kbd>G</kbd>PING</span>';
+    n.keys.innerHTML = ['fire', 'missile', 'shield', 'boost', 'flare', 'view'].map((a) => `<span><kbd>${primaryName(k, a)}</kbd>${{ fire: 'FIRE', missile: 'MISSILE', shield: 'SHIELD', boost: 'BOOST', flare: 'FLARES', view: 'VIEW' }[a]}</span>`).join('') + '<span><kbd>1-4</kbd>ORDERS</span><span><kbd>5-8</kbd>CHAT</span><span><kbd>G</kbd>PING</span>';
     n.help.innerHTML = world.touch
       ? 'DRAG ON THE LEFT TO STEER<br>' + (s.fireMode === 'auto' ? 'Guns fire when an enemy is lined up' : 'Hold FIRE to shoot') + ' · stay inside the zone'
       : `${primaryName(k, 'up')} ${primaryName(k, 'left')} ${primaryName(k, 'down')} ${primaryName(k, 'right')} to steer · ${primaryName(k, 'shield')} shield · ${primaryName(k, 'missile')} missile<br>Stay inside the shrinking zone`;
@@ -389,7 +390,7 @@ export class BattleUI {
     this._set('mc', Math.round((1 - Math.max(0, h.missileCd) / BATTLE.MISSILE_CD) * 20), (v) => { p.missile.classList.toggle('cool', v < 20); p.missile.style.setProperty('--p', v / 20); });
     this._set('fire', h.overheat ? 2 : h.firing ? 1 : 0, (v) => { p.fire.classList.toggle('hot', v === 2); p.fire.classList.toggle('firing', v === 1); });
     this._set('tog', w.input.toggled ? 1 : 0, (v) => p.fire.classList.toggle('latched', !!v));
-    this._set('v3d', w.view3d ? 1 : 0, (v) => { this.hud.querySelector('.js-vlabel').textContent = v ? 'MAP' : '3D'; this.hud.classList.toggle('cockpit', !!v); });
+    this._set('v3d', w.chase ? 1 : 0, (v) => { this.hud.querySelector('.js-vlabel').textContent = v ? 'MAP' : 'CHASE'; this.hud.classList.toggle('chase', !!v); });
     if (!h.alive && !w.over) this._set('rs', Math.ceil(h.respawnT), (v) => { n.down.lastElementChild.textContent = `RESPAWN IN ${Math.max(1, v)}`; });
     this._set('th', w.missiles.threats > 0 && !w.over ? 1 : 0, (v) => { n.warn.classList.toggle('on', !!v); p.flare.classList.toggle('alert', !!v); p.shield.classList.toggle('alert', !!v && h.flares <= 0); });
     // kill feed
@@ -471,6 +472,12 @@ export class BattleUI {
     t.textContent = r.title;
     t.className = 'res-title js-rt ' + (r.winner < 0 ? '' : r.winner === me.team ? 'win' : 'lose');
     $('.js-r0').textContent = r.score[0]; $('.js-r1').textContent = r.score[1];
+    $('.bres-score').style.display = r.mode === 'survival' ? 'none' : '';
+    const tiles = r.mode === 'survival'
+      ? [['WAVES', r.waves || 0], ['KILLS', me.kills], ['DAMAGE', fmt(me.dmg || 0)], ['STREAK', me.best || 0]]
+      : [['KILLS', me.kills], ['ASSISTS', me.assists], ['DAMAGE', fmt(me.dmg || 0)], ['STREAK', me.best || 0]];
+    $('.js-rme').innerHTML = tiles.map(([k, v], i) => `<div style="--d:${0.25 + i * 0.08}s"><b>${v}</b><span>${k}</span></div>`).join('');
+    $('#s-bresult .bres').classList.toggle('won', r.winner >= 0 && r.winner === me.team && r.mode !== 'survival');
     const c = r.challenge, vs = $('.js-rvs');
     if (c && c.k >= 0) {
       const beat = me.kills > c.k, tie = me.kills === c.k;

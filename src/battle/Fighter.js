@@ -4,6 +4,7 @@ import { clamp, angDiff, turnToward, TAU, rand } from '../core/utils.js';
 import { getSprite, drawSprite, drawEngines } from '../art/PlaneArt.js';
 import { PLAYER_ART, ENEMY_ART } from '../art/planeSpecs.js';
 import { Trail } from '../combat/Trail.js';
+import { VIEW } from './viewRot.js';
 import { BATTLE, TEAMS } from './battleData.js';
 
 let UID = 1000;
@@ -322,18 +323,22 @@ export class Fighter {
       ctx.setLineDash([]);
     }
     // name tag + health bar: bots only show them while damaged or close to the player
-    const y0 = this.y - this.size * 1.35 - 6;
     if (!this.human && !this.tagged) return;
+    // the label sits "above" the jet on screen, upright even when the chase cam rotates the world
+    const off = this.size * 1.35 + 6, r = VIEW.rot;
+    ctx.save(); ctx.translate(this.x - Math.sin(r) * off, this.y - Math.cos(r) * off); if (r) ctx.rotate(-r);
+    const y0 = 0;
     if (!this.human || !isFocus) {
       const w = this.size * 1.6;
-      ctx.fillStyle = 'rgba(20,14,12,0.45)'; ctx.fillRect(this.x - w / 2 - 1, y0 - 1, w + 2, 5);
-      ctx.fillStyle = this.color.main; ctx.fillRect(this.x - w / 2, y0, w * (this.hp / this.maxHp), 3);
+      ctx.fillStyle = 'rgba(20,14,12,0.45)'; ctx.fillRect(-w / 2 - 1, y0 - 1, w + 2, 5);
+      ctx.fillStyle = this.color.main; ctx.fillRect(-w / 2, y0, w * (this.hp / this.maxHp), 3);
     }
     ctx.font = `${this.human || this.remote ? 15 : 12}px "Bebas Neue", Impact, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,14,12,0.6)';
-    ctx.strokeText(this.tag, this.x, y0 - 2);
+    ctx.strokeText(this.tag, 0, y0 - 2);
     ctx.fillStyle = this.human ? '#FFFFFF' : this.color.light;
-    ctx.fillText(this.tag, this.x, y0 - 2);
+    ctx.fillText(this.tag, 0, y0 - 2);
+    ctx.restore();
   }
 }

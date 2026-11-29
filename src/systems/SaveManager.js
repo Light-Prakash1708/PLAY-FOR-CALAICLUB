@@ -39,7 +39,7 @@ export function defaultSave() {
     meta: defaultMeta(),
   };
 }
-const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, survivalWave: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'top' } });
+const defaultBattle = () => ({ played: 0, wins: 0, best: 0, survivalBest: 0, survivalWave: 0, name: '', cfg: { mode: 'team', map: 'desert', difficulty: 'normal', size: 3, view: 'chase' } });
 /** Progression and cosmetics (v2). Earned items only: premium entitlements are never stored here. */
 export const defaultMeta = () => ({ medals: 0, achievements: {}, daily: { day: '', list: [] }, owned: ['trail_white'], equip: { trail: 'trail_white' }, analytics: true, squad: [], avatar: null, profileSet: false });
 
@@ -95,7 +95,7 @@ export function validateSave(raw) {
     name: typeof b.name === 'string' ? b.name.replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 12) : '',
     cfg: { mode: bc.mode === 'survival' ? 'survival' : 'team', map: MAP_IDS.includes(bc.map) ? bc.map : 'desert',
       difficulty: ['easy', 'normal', 'hard'].includes(bc.difficulty) ? bc.difficulty : 'normal',
-      size: [2, 3, 4].includes(bc.size) ? bc.size : 3, view: bc.view === 'cockpit' ? 'cockpit' : 'top' } };
+      size: [2, 3, 4].includes(bc.size) ? bc.size : 3, view: bc.view === 'chase' || bc.view === 'cockpit' ? 'chase' : 'top' } };
   const m = raw.meta || {}, dm = d.meta;
   dm.medals = int(m.medals, 0, 0, 999999);
   if (m.achievements && typeof m.achievements === 'object') for (const k of Object.keys(m.achievements).slice(0, 200)) if (/^[a-z0-9_]{1,40}$/.test(k) && m.achievements[k]) dm.achievements[k] = true;

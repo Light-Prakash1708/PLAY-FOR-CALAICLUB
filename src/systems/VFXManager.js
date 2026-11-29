@@ -1,6 +1,7 @@
 // Pooled particle system plus screen effects (shake, flash) and floating text.
 import { ObjectPool } from './ObjectPool.js';
 import { TAU, rand } from '../core/utils.js';
+import { VIEW } from '../battle/viewRot.js';
 
 const FIRE = 0, SMOKE = 1, SPARK = 2, DEBRIS = 3, RING = 4, BIT = 5;
 const FIRE_RAMP = ['#FFFFFF', '#FFF3B0', '#FFD25A', '#FF9A3D', '#F0612D', '#B5402A', '#6B3A33'];
@@ -169,8 +170,8 @@ export class VFXManager {
         ctx.globalAlpha = Math.min(1, k * 3);
         ctx.font = `${t.size}px "Bebas Neue", Impact, sans-serif`;
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(60,35,25,0.55)';
-        ctx.strokeText(t.str, t.x, t.y);
-        ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y);
+        if (VIEW.rot) { ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(-VIEW.rot); ctx.strokeText(t.str, 0, 0); ctx.fillStyle = t.color; ctx.fillText(t.str, 0, 0); ctx.restore(); }
+        else { ctx.strokeText(t.str, t.x, t.y); ctx.fillStyle = t.color; ctx.fillText(t.str, t.x, t.y); }
       }
       ctx.globalAlpha = 1;
     }

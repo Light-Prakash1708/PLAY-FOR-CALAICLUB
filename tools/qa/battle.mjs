@@ -21,6 +21,7 @@ const SHOTS = '/home/claude/qa/';
   const keys = await page.evaluate(() => { const s = window.__skyStrike.save.data.settings; return { fire: s.keys.fire, shield: s.keys.shield, missile: s.keys.missile, mode: s.fireMode }; });
   check('B2 controls dialog remaps keys (no duplicates) and sets fire mode', keys.fire[0] === 'KeyX' && keys.missile[0] === 'KeyG' && keys.shield[0] === '' && keys.mode === 'hold', JSON.stringify(keys));
   await page.click('[data-act=controls-close]', { force: true }); await page.waitForTimeout(150);
+  await page.click('[data-act=bview][data-id=top]', { force: true });   // B3-B14 test the north-up tactical controls; B16 covers the chase cam
   await page.click('[data-act=bfight]', { force: true }); await page.waitForTimeout(500);
   const intro = await page.evaluate(() => { const w = window.__skyStrike.battle; return { phase: w.phase, n: w.fighters.length, humans: w.humans.length }; });
   await page.waitForTimeout(5000);
@@ -87,16 +88,21 @@ const SHOTS = '/home/claude/qa/';
   });
   await page.waitForTimeout(400);
   check('B9 first to the kill target wins, results and coins', end.state === 'complete' && end.title === 'VICTORY' && end.coins > 0 && await page.evaluate(() => document.getElementById('s-bresult').classList.contains('on')), JSON.stringify(end));
-  // cockpit view: V switches, the frame renders, left/right turns the nose
+  // chase cam: V switches views; in chase the world turns so the jet points up, and holding right keeps turning
   await page.click('#s-bresult [data-act=brestart]', { force: true }); await page.waitForTimeout(5700);
+  const c0 = await page.evaluate(() => window.__skyStrike.battle.chase);
   await page.keyboard.press('KeyV'); await page.waitForTimeout(300);
+  const c1 = await page.evaluate(() => window.__skyStrike.battle.chase);
+  if (!c1) { await page.keyboard.press('KeyV'); await page.waitForTimeout(300); }
+  await page.waitForTimeout(1200);
   const a0 = await page.evaluate(() => window.__skyStrike.battle.humans[0].a);
-  await page.keyboard.down('KeyD'); await page.waitForTimeout(600); await page.keyboard.up('KeyD');
-  const ck = await page.evaluate((a0) => { const w = window.__skyStrike.battle, me = w.humans[0]; return { v3d: w.view3d, turned: me.alive ? Math.abs(me.a - a0) > 0.5 : true, label: document.querySelector('.js-vlabel').textContent }; }, a0);
-  await page.screenshot({ path: SHOTS + 'v6-cockpit.png' });
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(900); await page.keyboard.up('KeyD'); await page.waitForTimeout(900);
+  const ck = await page.evaluate((a0) => { const w = window.__skyStrike.battle, me = w.humans[0], T = Math.PI * 2; let e = (-me.a - Math.PI / 2 - w.cams[0].rot) % T; if (e > Math.PI) e -= T; if (e < -Math.PI) e += T;
+    return { chase: w.chase, turned: me.alive ? Math.abs(me.a - a0) > 0.5 : true, follow: me.alive ? Math.abs(e) < 0.6 : true, label: document.querySelector('.js-vlabel').textContent }; }, a0);
+  await page.screenshot({ path: SHOTS + 'v6-chase.png' });
   await page.keyboard.press('KeyV'); await page.waitForTimeout(200);
-  const back = await page.evaluate(() => window.__skyStrike.battle.view3d);
-  check('B16 cockpit view toggles with V and steers relative to the nose', ck.v3d && ck.turned && ck.label === 'MAP' && back === false, JSON.stringify({ ...ck, back }));
+  const back = await page.evaluate(() => window.__skyStrike.battle.chase);
+  check('B16 chase cam toggles with V, turns the world behind the jet, label flips', c1 === !c0 && ck.chase && ck.turned && ck.follow && ck.label === 'MAP' && back === false, JSON.stringify({ c0, c1, ...ck, back }));
   await page.evaluate(() => { const g = window.__skyStrike, w = g.battle; g.loop.stop(); w.score = [w.mode.killTarget - 1, 0]; const foe = w.fighters.find((f) => f.team === 1); foe.spawn(0, 0, 0); foe.invuln = 0; foe.damage(9999, w.humans[0], w, 0, 0, 'bullet'); for (let i = 0; i < 60 * 6 && g.state.current === 'playing'; i++) g.update(1 / 60); g.loop.start(); });
   await page.waitForTimeout(400);
   await page.click('#s-bresult [data-act=bchallenge]', { force: true }); await page.waitForTimeout(200);
@@ -133,6 +139,7 @@ const SHOTS = '/home/claude/qa/';
   const tap = async (sel) => { const b = await page.locator(sel).first().boundingBox(); await touch('touchStart', [[b.x + b.width / 2, b.y + b.height / 2]]); await touch('touchEnd', []); await page.waitForTimeout(450); };
   await tap('[data-act=start]'); await tap('[data-act=battle]');
   await page.screenshot({ path: SHOTS + 'v5-setup-phone.png' });
+  await tap('[data-act=bview][data-id=top]');
   await tap('[data-act=bfight]');
   await page.waitForTimeout(1500);
   await touch('touchStart', [[90, 680]]);                                   // finger down during the countdown

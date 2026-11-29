@@ -7,6 +7,7 @@
 // Quick chat lines and map pings go to your online friend as well.
 import { TEAMS } from './battleData.js';
 import { angDiff } from '../core/utils.js';
+import { VIEW } from './viewRot.js';
 
 export const COMMS = [
   { id: 'focus', key: '1', label: 'FOCUS MY TARGET', short: 'FOCUS', order: true, say: 'Focus fire on my target!', ack: ['Copy, Lead. Going for it.', 'On it.', 'Target acquired.'] },
@@ -155,7 +156,7 @@ export class Tactics {
       ctx.strokeStyle = `rgba(255,214,90,${0.9 * k})`; ctx.lineWidth = 2.5 * s;
       ctx.beginPath(); ctx.arc(0, 0, (26 + pulse * 40) * s, 0, Math.PI * 2); ctx.globalAlpha = 1 - pulse; ctx.stroke(); ctx.globalAlpha = 1;
       ctx.rotate(Math.PI / 4); ctx.strokeRect(-14 * s, -14 * s, 28 * s, 28 * s); ctx.rotate(-Math.PI / 4);
-      ctx.fillStyle = `rgba(255,214,90,${k})`; ctx.font = `bold ${Math.round(12 * s)}px "Bebas Neue", Impact, sans-serif`; ctx.textAlign = 'center';
+      ctx.rotate(-VIEW.rot); ctx.fillStyle = `rgba(255,214,90,${k})`; ctx.font = `bold ${Math.round(12 * s)}px "Bebas Neue", Impact, sans-serif`; ctx.textAlign = 'center';
       ctx.fillText(p.target ? (w.orders[me.team] && w.orders[me.team].target === p.target ? 'FOCUS' : 'MARKED') : 'HERE', 0, -24 * s);
       ctx.restore();
     }
@@ -171,7 +172,7 @@ export class Tactics {
     const me = this.w.humans[0]; if (!me) return;
     for (const p of this.pings) {
       if (p.team !== me.team) continue;
-      const sx = (p.x - cam.x) * cam.z + vw / 2, sy = (p.y - cam.y) * cam.z + vh / 2;
+      const [ox, oy] = this.w._toScreen(cam, p.x, p.y), sx = ox + vw / 2, sy = oy + vh / 2;
       if (sx > 20 && sx < vw - 20 && sy > 20 && sy < vh - 20) continue;
       const a = Math.atan2(sy - vh / 2, sx - vw / 2), r = Math.min(vw, vh) / 2 - 34;
       const x = vw / 2 + Math.cos(a) * Math.min(r * 1.6, vw / 2 - 30), y = vh / 2 + Math.sin(a) * Math.min(r, vh / 2 - 30);
